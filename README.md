@@ -6,7 +6,7 @@ A scikit-learn pipeline (cleaning, decision trees, class-weighted Random Forest,
 
 - **Source:** Kaggle `taweilo/loan-approval-classification-data` ("Loan Approval Classification"), described as synthetic enhancements of the Credit Risk dataset. 45,000 rows x 14 columns, no missing values, **no date column** (so no out-of-time split is possible).
 - **File:** `loan_data(best).csv`, SHA-256 `02b155f666b145b7f28d1c5224cb06da5d8dd9fa6863c9e5af5b0380bd265751`.
-- **Label:** `loan_status`, **1 = approved, 0 = rejected** per the dataset documentation. 22.2% of rows are 1 (10,000 of 44,990).
+- **Label:** `loan_status`, **1 = approved, 0 = rejected** per the dataset documentation. 22.2% of rows are 1 (10,000 of  44,990).
 - **Pipeline target:** predict `loan_status` as given. This is a loan-approval model, not a measured default model.
 
 ### Label direction caveat

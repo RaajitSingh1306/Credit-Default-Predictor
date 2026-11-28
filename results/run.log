@@ -1,0 +1,10 @@
+loaded (45000, 14)
+model dt_depth4 0.9433
+model dt_full 0.8522
+model rf_balanced 0.9757
+model rf_unweighted 0.9751
+ablation none
+ablation previous_loan_defaults_on_file
+ablation loan_int_rate
+ablation both
+WROTE results\results.json

@@ -1,0 +1,21 @@
+{
+  "what": "in-process app.predict: model.predict + predict_proba + TreeSHAP; no HTTP",
+  "n": 200,
+  "p50_ms": 120.25,
+  "p95_ms": 131.43,
+  "max_ms": 278.37,
+  "python": "3.12.10",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "samples": {
+    "prior_default_no": {
+      "prediction": 1,
+      "label": "Approved",
+      "approval_probability": 0.97
+    },
+    "prior_default_yes": {
+      "prediction": 0,
+      "label": "Rejected",
+      "approval_probability": 0.12
+    }
+  }
+}

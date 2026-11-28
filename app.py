@@ -1,12 +1,13 @@
 from fastapi import FastAPI
 from pydantic import BaseModel
 import joblib
+from pathlib import Path
 import pandas as pd
 import numpy as np
 import shap
 
 app = FastAPI()
-model = joblib.load("model.pkl")
+model = joblib.load(Path(__file__).parent / "models" / "model.pkl")
 
 # Pre-load SHAP explainer once at startup (expensive to create each request)
 explainer = shap.TreeExplainer(model)
@@ -43,7 +44,7 @@ class LoanApplication(BaseModel):
 
 @app.get("/")
 def root():
-    return {"status": "Loan Default Predictor API is running"}
+    return {"status": "Loan Approval Predictor API is running"}
 
 @app.post("/predict")
 def predict(data: LoanApplication):
@@ -65,8 +66,8 @@ def predict(data: LoanApplication):
 
     return {
         "prediction": int(prediction),
-        "label": "Default" if prediction == 1 else "Approved",
-        "default_probability": round(float(probability), 4),
+        "label": "Approved" if prediction == 1 else "Rejected",  # loan_status: 1 = approved, 0 = rejected
+        "approval_probability": round(float(probability), 4),
         "shap_values": shap_dict,
         "top_drivers": [{"feature": k, "shap": v} for k, v in top_drivers],
     }

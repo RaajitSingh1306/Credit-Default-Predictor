@@ -4,16 +4,16 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 
-st.set_page_config(page_title="Loan Default Predictor", layout="centered")
-st.title("🏦 Loan Default Predictor")
+st.set_page_config(page_title="Loan Approval Predictor", layout="centered")
+st.title("🏦 Loan Approval Predictor")
 st.markdown("Fill in the applicant details below.")
 
 col1, col2 = st.columns(2)
 
 with col1:
     person_age = st.number_input("Age", 18, 100, 28)
-    person_income = st.number_input("Annual Income (₹)", 0, 10000000, 45000)
-    loan_amnt = st.number_input("Loan Amount (₹)", 0, 100000, 12000)
+    person_income = st.number_input("Annual Income (USD)", 0, 10000000, 45000)
+    loan_amnt = st.number_input("Loan Amount (USD)", 0, 100000, 12000)
     loan_int_rate = st.number_input("Interest Rate (%)", 0.0, 30.0, 14.5)
 
     credit_score = st.number_input("Credit Score", 300, 850, 620)
@@ -54,38 +54,39 @@ if st.button("Predict", type="primary"):
     }
 
     try:
-        response = requests.post("http://127.0.0.1:8000/predict", json=payload)
+        response = requests.post("http://127.0.0.1:8000/predict", json=payload, timeout=10)
+        response.raise_for_status()
         result = response.json()
     except Exception as e:
         st.error(f"Could not connect to API: {e}")
         st.stop()
 
-    prob = result["default_probability"]
+    prob = result["approval_probability"]
     label = result["label"]
 
-    if label == "Default":
-        st.error(f"⚠️ High Risk — {prob*100:.1f}% probability of default")
+    if label == "Rejected":
+        st.error(f"⚠️ Rejected — model approval probability {prob*100:.1f}%")
     else:
-        st.success(f"✅ Low Risk — {prob*100:.1f}% probability of default")
+        st.success(f"✅ Approved — model approval probability {prob*100:.1f}%")
 
     # --- SHAP Explanation Chart ---
     st.markdown("### 🔍 Why this prediction?")
-    st.caption("Each bar shows how much a feature pushed the prediction toward Default (+) or Approved (−)")
+    st.caption("Each bar shows how much a feature pushed the prediction toward approval (+) or rejection (−)")
 
     drivers = result.get("top_drivers", [])
     if drivers:
         features = [d["feature"].replace("_", " ").title() for d in drivers]
         values   = [d["shap"] for d in drivers]
-        colors   = ["#e74c3c" if v > 0 else "#2ecc71" for v in values]
+        colors   = ["#2ecc71" if v > 0 else "#e74c3c" for v in values]
 
         fig, ax = plt.subplots(figsize=(7, 3.5))
         bars = ax.barh(features[::-1], values[::-1], color=colors[::-1])
         ax.axvline(0, color="gray", linewidth=0.8, linestyle="--")
-        ax.set_xlabel("SHAP Value (impact on default probability)")
+        ax.set_xlabel("SHAP value (change in approval probability)")
         ax.set_title("Top 5 Feature Drivers")
 
-        red_patch  = mpatches.Patch(color="#e74c3c", label="Increases default risk")
-        green_patch = mpatches.Patch(color="#2ecc71", label="Decreases default risk")
+        red_patch  = mpatches.Patch(color="#e74c3c", label="Pushes toward rejection")
+        green_patch = mpatches.Patch(color="#2ecc71", label="Pushes toward approval")
         ax.legend(handles=[red_patch, green_patch], fontsize=8)
 
         plt.tight_layout()

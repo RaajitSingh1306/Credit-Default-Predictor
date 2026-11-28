@@ -1,0 +1,353 @@
+{
+  "env": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "seed": 42,
+    "pandas": "3.0.5",
+    "numpy": "2.5.3",
+    "scikit-learn": "1.9.0",
+    "shap": "0.52.0",
+    "matplotlib": "3.10.8",
+    "joblib": "1.5.1",
+    "fastapi": "0.141.1",
+    "streamlit": "1.63.0"
+  },
+  "data": {
+    "file": "loan_data(best).csv",
+    "sha256": "02b155f666b145b7f28d1c5224cb06da5d8dd9fa6863c9e5af5b0380bd265751",
+    "date_range": "none - file has no date column",
+    "raw_shape": [
+      45000,
+      14
+    ],
+    "status_counts_raw": {
+      "0": 35000,
+      "1": 10000
+    }
+  },
+  "cleaning": {
+    "rows_dropped": 10,
+    "age_gt_100": 7,
+    "exp_gt_60": 10,
+    "income_cap": 271268.82000000007,
+    "n_income_above_cap_after_drop": 450,
+    "n_income_above_cap_raw": 454,
+    "status1_rate_above_cap": 0.1288888888888889,
+    "status1_rate_rest": 0.22321508756174224,
+    "clean_shape": [
+      44990,
+      14
+    ],
+    "age_range": [
+      20,
+      78
+    ],
+    "exp_range": [
+      0,
+      58
+    ],
+    "income_range": [
+      8000.0,
+      271268.82000000007
+    ]
+  },
+  "label_semantics": {
+    "status1_rate": 0.2222716159146477,
+    "prior_default_x_status": {
+      "No": {
+        "0": 12135,
+        "1": 10000
+      },
+      "Yes": {
+        "0": 22855,
+        "1": 0
+      }
+    },
+    "single_rule_auc_prior_default_no": 0.8265933123749643,
+    "status1_rate_by_home": {
+      "MORTGAGE": 0.116,
+      "OTHER": 0.3333,
+      "OWN": 0.0752,
+      "RENT": 0.324
+    },
+    "status1_rate_by_education": {
+      "Associate": 0.2204,
+      "Bachelor": 0.2253,
+      "Doctorate": 0.2287,
+      "High School": 0.2232,
+      "Master": 0.2176
+    },
+    "median_income_by_status": {
+      "0": 72926.0,
+      "1": 50629.0
+    },
+    "mean_int_rate_by_status": {
+      "0": 10.477706201771936,
+      "1": 12.856794
+    },
+    "corr_age_emp_exp": 0.95197643479943,
+    "corr_lpi_status": 0.38488042496327035,
+    "corr_credit_status": -0.007331790021495974,
+    "corr_int_rate_status": 0.3320437674518364
+  },
+  "split": {
+    "n_features": 18,
+    "train": 35992,
+    "test": 8998,
+    "status1_rate_train": 0.2222716159146477,
+    "status1_rate_test": 0.2222716159146477
+  },
+  "balanced_class_weights": {
+    "0": 0.642897970848814,
+    "1": 2.2495
+  },
+  "models": {
+    "dt_depth4": {
+      "TN": 6766,
+      "FP": 232,
+      "FN": 588,
+      "TP": 1412,
+      "test_acc": 0.9088686374749945,
+      "train_acc": 0.9087852856190265,
+      "class1_precision": 0.8588807785888077,
+      "class1_recall": 0.706,
+      "class0_precision": 0.9200435137340223,
+      "class0_recall": 0.9668476707630752,
+      "test_auc": 0.9432822234924264,
+      "report": "              precision    recall  f1-score   support\n\n           0      0.920     0.967     0.943      6998\n           1      0.859     0.706     0.775      2000\n\n    accuracy                          0.909      8998\n   macro avg      0.889     0.836     0.859      8998\nweighted avg      0.906     0.909     0.906      8998\n"
+    },
+    "dt_full": {
+      "TN": 6487,
+      "FP": 511,
+      "FN": 445,
+      "TP": 1555,
+      "test_acc": 0.8937541675927984,
+      "train_acc": 1.0,
+      "class1_precision": 0.7526621490803485,
+      "class1_recall": 0.7775,
+      "class0_precision": 0.9358049624927871,
+      "class0_recall": 0.9269791368962561,
+      "test_auc": 0.852239568448128,
+      "report": "              precision    recall  f1-score   support\n\n           0      0.936     0.927     0.931      6998\n           1      0.753     0.777     0.765      2000\n\n    accuracy                          0.894      8998\n   macro avg      0.844     0.852     0.848      8998\nweighted avg      0.895     0.894     0.894      8998\n"
+    },
+    "rf_balanced": {
+      "TN": 6621,
+      "FP": 377,
+      "FN": 278,
+      "TP": 1722,
+      "test_acc": 0.9272060457879528,
+      "train_acc": 0.9987497221604801,
+      "class1_precision": 0.8203906622201048,
+      "class1_recall": 0.861,
+      "class0_precision": 0.9597043049717351,
+      "class0_recall": 0.9461274649899971,
+      "test_auc": 0.975726671906259,
+      "report": "              precision    recall  f1-score   support\n\n           0      0.960     0.946     0.953      6998\n           1      0.820     0.861     0.840      2000\n\n    accuracy                          0.927      8998\n   macro avg      0.890     0.904     0.897      8998\nweighted avg      0.929     0.927     0.928      8998\n"
+    },
+    "rf_unweighted": {
+      "TN": 6818,
+      "FP": 180,
+      "FN": 446,
+      "TP": 1554,
+      "test_acc": 0.9304289842187152,
+      "train_acc": 1.0,
+      "class1_precision": 0.8961937716262975,
+      "class1_recall": 0.777,
+      "class0_precision": 0.938601321585903,
+      "class0_recall": 0.9742783652472135,
+      "test_auc": 0.9750684124035439,
+      "report": "              precision    recall  f1-score   support\n\n           0      0.939     0.974     0.956      6998\n           1      0.896     0.777     0.832      2000\n\n    accuracy                          0.930      8998\n   macro avg      0.917     0.876     0.894      8998\nweighted avg      0.929     0.930     0.929      8998\n"
+    }
+  },
+  "model_file": {
+    "path": "models/model.pkl",
+    "estimator": "RandomForestClassifier(balanced), fit on train split",
+    "n_features": 18,
+    "feature_columns": [
+      "person_age",
+      "person_gender",
+      "person_education",
+      "person_income",
+      "loan_amnt",
+      "loan_int_rate",
+      "loan_percent_income",
+      "cb_person_cred_hist_length",
+      "credit_score",
+      "previous_loan_defaults_on_file",
+      "person_home_ownership_OTHER",
+      "person_home_ownership_OWN",
+      "person_home_ownership_RENT",
+      "loan_intent_EDUCATION",
+      "loan_intent_HOMEIMPROVEMENT",
+      "loan_intent_MEDICAL",
+      "loan_intent_PERSONAL",
+      "loan_intent_VENTURE"
+    ],
+    "sklearn": "1.9.0"
+  },
+  "dt_full_depth": 33,
+  "gini_full_tree": {
+    "previous_loan_defaults_on_file": 0.2952,
+    "loan_int_rate": 0.1702,
+    "loan_percent_income": 0.1577,
+    "person_income": 0.125,
+    "credit_score": 0.057,
+    "person_home_ownership_RENT": 0.0401,
+    "loan_amnt": 0.033,
+    "person_age": 0.0277,
+    "cb_person_cred_hist_length": 0.0265,
+    "person_education": 0.0136,
+    "loan_intent_HOMEIMPROVEMENT": 0.0103,
+    "loan_intent_MEDICAL": 0.0081,
+    "loan_intent_EDUCATION": 0.008,
+    "loan_intent_VENTURE": 0.0076,
+    "person_home_ownership_OWN": 0.0068,
+    "loan_intent_PERSONAL": 0.0065,
+    "person_gender": 0.0063,
+    "person_home_ownership_OTHER": 0.0004
+  },
+  "gini_depth4_tree": {
+    "previous_loan_defaults_on_file": 0.4935,
+    "loan_percent_income": 0.21,
+    "loan_int_rate": 0.1675,
+    "person_income": 0.0736,
+    "person_home_ownership_RENT": 0.0554,
+    "person_age": 0.0,
+    "person_gender": 0.0,
+    "loan_amnt": 0.0,
+    "cb_person_cred_hist_length": 0.0,
+    "person_education": 0.0,
+    "credit_score": 0.0,
+    "person_home_ownership_OTHER": 0.0,
+    "person_home_ownership_OWN": 0.0,
+    "loan_intent_EDUCATION": 0.0,
+    "loan_intent_HOMEIMPROVEMENT": 0.0,
+    "loan_intent_MEDICAL": 0.0,
+    "loan_intent_PERSONAL": 0.0,
+    "loan_intent_VENTURE": 0.0
+  },
+  "mean_abs_shap_rf_balanced": {
+    "previous_loan_defaults_on_file": 0.2396,
+    "loan_int_rate": 0.1003,
+    "loan_percent_income": 0.0809,
+    "person_income": 0.0546,
+    "person_home_ownership_RENT": 0.0469,
+    "credit_score": 0.0217,
+    "loan_intent_VENTURE": 0.0206,
+    "loan_amnt": 0.0192,
+    "person_home_ownership_OWN": 0.0127,
+    "loan_intent_EDUCATION": 0.0102,
+    "loan_intent_HOMEIMPROVEMENT": 0.0067,
+    "person_age": 0.0063,
+    "loan_intent_PERSONAL": 0.0062,
+    "cb_person_cred_hist_length": 0.006,
+    "loan_intent_MEDICAL": 0.0051,
+    "person_education": 0.0036,
+    "person_gender": 0.0024,
+    "person_home_ownership_OTHER": 0.0002
+  },
+  "ablation": [
+    {
+      "dropped": "none",
+      "DT_AUC": 0.9432822234924264,
+      "RF_AUC": 0.975726671906259,
+      "RF_class1_recall": 0.861,
+      "ordered_cv_mean": 0.966561765012201,
+      "ordered_cv_std_pop": 0.007407048925041496,
+      "shuffled_cv_mean": 0.9732505188826931,
+      "shuffled_cv_std_pop": 0.0019898785972239474,
+      "fold5_ordered": 0.9803809556841188,
+      "fold5_shuffled": 0.974526076955436,
+      "top3_shap": "previous_loan_defaults_on_file, loan_int_rate, loan_percent_income"
+    },
+    {
+      "dropped": "previous_loan_defaults_on_file",
+      "DT_AUC": 0.8635564446984852,
+      "RF_AUC": 0.9285559088310946,
+      "RF_class1_recall": 0.715,
+      "ordered_cv_mean": 0.9060660916074017,
+      "ordered_cv_std_pop": 0.021502524191008537,
+      "shuffled_cv_mean": 0.9220837585173906,
+      "shuffled_cv_std_pop": 0.008117837477853584,
+      "fold5_ordered": 0.942482376105735,
+      "fold5_shuffled": 0.925558961901453,
+      "top3_shap": "loan_int_rate, loan_percent_income, person_income"
+    },
+    {
+      "dropped": "loan_int_rate",
+      "DT_AUC": 0.9192237067733637,
+      "RF_AUC": 0.9539763146613318,
+      "RF_class1_recall": 0.805,
+      "ordered_cv_mean": 0.9364224588917697,
+      "ordered_cv_std_pop": 0.016752943210152832,
+      "shuffled_cv_mean": 0.9525838531675198,
+      "shuffled_cv_std_pop": 0.002535470241454807,
+      "fold5_ordered": 0.9662098087226414,
+      "fold5_shuffled": 0.9552561967197641,
+      "top3_shap": "previous_loan_defaults_on_file, loan_percent_income, person_home_ownership_RENT"
+    },
+    {
+      "dropped": "both",
+      "DT_AUC": 0.7704463775364391,
+      "RF_AUC": 0.8684830308659617,
+      "RF_class1_recall": 0.592,
+      "ordered_cv_mean": 0.8228726935846989,
+      "ordered_cv_std_pop": 0.04312515614312729,
+      "shuffled_cv_mean": 0.8627899966861172,
+      "shuffled_cv_std_pop": 0.009309502060805103,
+      "fold5_ordered": 0.9049091208832786,
+      "fold5_shuffled": 0.869599101950615,
+      "top3_shap": "loan_percent_income, person_income, person_home_ownership_RENT"
+    }
+  ],
+  "row_blocks": [
+    {
+      "block": 1,
+      "rows": 7499,
+      "status1_rate": 0.2643019069209228,
+      "prior_default_share": 0.48793172422989733,
+      "mean_int_rate": 11.042173623149754,
+      "oof_auc": 0.9761258065383448
+    },
+    {
+      "block": 2,
+      "rows": 7499,
+      "status1_rate": 0.1929590612081611,
+      "prior_default_share": 0.5412721696226164,
+      "mean_int_rate": 10.83055607414322,
+      "oof_auc": 0.9724333934283433
+    },
+    {
+      "block": 3,
+      "rows": 7498,
+      "status1_rate": 0.22899439850626835,
+      "prior_default_share": 0.49586556415044014,
+      "mean_int_rate": 11.152351293678313,
+      "oof_auc": 0.970517864387556
+    },
+    {
+      "block": 4,
+      "rows": 7498,
+      "status1_rate": 0.1948519605228061,
+      "prior_default_share": 0.5100026673779675,
+      "mean_int_rate": 10.989290477460656,
+      "oof_auc": 0.9715387893751707
+    },
+    {
+      "block": 5,
+      "rows": 7498,
+      "status1_rate": 0.06681781808482262,
+      "prior_default_share": 0.6036276340357428,
+      "mean_int_rate": 10.680082688716993,
+      "oof_auc": 0.969653946359104
+    },
+    {
+      "block": 6,
+      "rows": 7498,
+      "status1_rate": 0.3857028540944252,
+      "prior_default_share": 0.4093091491064284,
+      "mean_int_rate": 11.344623899706587,
+      "oof_auc": 0.9822142130446245
+    }
+  ]
+}

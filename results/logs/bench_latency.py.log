@@ -1,0 +1,107 @@
+{
+  "what": "in-process app.score: HGB predict_proba + Platt + 21-row occlusion batch; no HTTP",
+  "n": 200,
+  "p50_ms": 17.84,
+  "p95_ms": 21.5,
+  "max_ms": 28.87,
+  "python": "3.15.2",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "samples": {
+    "typical": {
+      "pd": 0.1588,
+      "decision": "decline",
+      "cutoff": 0.137,
+      "assumptions": {
+        "margin": 0.1,
+        "lgd": 0.6
+      },
+      "top_drivers": [
+        {
+          "feature": "home_ownership",
+          "effect_on_pd": 0.0282
+        },
+        {
+          "feature": "inq_last_6mths",
+          "effect_on_pd": 0.0244
+        },
+        {
+          "feature": "verification_status",
+          "effect_on_pd": 0.011
+        },
+        {
+          "feature": "total_acc",
+          "effect_on_pd": 0.0096
+        },
+        {
+          "feature": "revol_bal",
+          "effect_on_pd": 0.0087
+        }
+      ],
+      "note": "Drivers are single-feature occlusion vs a reference profile: train median, most common category, and a missing value for fields missing in most train rows (positive raises PD). Not SHAP and not adverse-action reasons."
+    },
+    "low_risk": {
+      "pd": 0.0435,
+      "decision": "approve",
+      "cutoff": 0.137,
+      "assumptions": {
+        "margin": 0.1,
+        "lgd": 0.6
+      },
+      "top_drivers": [
+        {
+          "feature": "fico_range_low",
+          "effect_on_pd": -0.0592
+        },
+        {
+          "feature": "inq_last_6mths",
+          "effect_on_pd": 0.0111
+        },
+        {
+          "feature": "annual_inc",
+          "effect_on_pd": -0.011
+        },
+        {
+          "feature": "home_ownership",
+          "effect_on_pd": 0.0074
+        },
+        {
+          "feature": "cr_hist_months",
+          "effect_on_pd": -0.0064
+        }
+      ],
+      "note": "Drivers are single-feature occlusion vs a reference profile: train median, most common category, and a missing value for fields missing in most train rows (positive raises PD). Not SHAP and not adverse-action reasons."
+    },
+    "high_risk": {
+      "pd": 0.4667,
+      "decision": "decline",
+      "cutoff": 0.137,
+      "assumptions": {
+        "margin": 0.1,
+        "lgd": 0.6
+      },
+      "top_drivers": [
+        {
+          "feature": "loan_to_inc",
+          "effect_on_pd": 0.0932
+        },
+        {
+          "feature": "fico_range_low",
+          "effect_on_pd": 0.0877
+        },
+        {
+          "feature": "home_ownership",
+          "effect_on_pd": 0.0609
+        },
+        {
+          "feature": "inq_last_6mths",
+          "effect_on_pd": 0.0566
+        },
+        {
+          "feature": "dti",
+          "effect_on_pd": 0.0297
+        }
+      ],
+      "note": "Drivers are single-feature occlusion vs a reference profile: train median, most common category, and a missing value for fields missing in most train rows (positive raises PD). Not SHAP and not adverse-action reasons."
+    }
+  }
+}

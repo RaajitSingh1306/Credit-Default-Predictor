@@ -1,0 +1,18 @@
+column,decision,reason
+application_type,drop,constant in train
+installment,drop,with loan_amnt and fixed term it reveals int_rate
+fico_range_high,drop,fico_range_low + 4
+addr_state,drop,geographic proxy
+zip_code,drop,"geographic proxy, not loaded"
+issue_d,split only,not a feature
+grade,benchmark only,lender underwriting output
+sub_grade,benchmark only,lender underwriting output
+int_rate,benchmark only,lender underwriting output
+mths_since_last_record,"keep, missing bin","85% null, null likely means none"
+mths_since_last_delinq,"keep, missing bin","53% null, null likely means none"
+emp_length,"keep, missing bin",5% null
+mort_acc,"keep, missing bin",2% null
+revol_util,"keep, missing bin",0.06% null
+earliest_cr_line,transform,credit history months at issue_d
+loan_amnt,"keep, add loan_amnt/annual_inc",rate does not enter ratio
+initial_list_status,drop,listing mix shift (PSI 0.42 to test) and IV 0.0009

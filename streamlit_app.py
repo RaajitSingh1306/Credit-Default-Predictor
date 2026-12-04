@@ -1,101 +1,65 @@
-import streamlit as st
-import requests
-import pandas as pd
-import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
+import requests, streamlit as st
 
-st.set_page_config(page_title="Loan Approval Predictor", layout="centered")
-st.title("🏦 Loan Approval Predictor")
-st.markdown("Fill in the applicant details below.")
+API = "http://127.0.0.1:8000"
+st.set_page_config(page_title="Credit PD scorer", layout="centered")
+st.title("Credit PD scorer")
+st.caption("Research demo: Lending Club 36-month loans, 2012-2015 issues. Not a lending decision tool.")
 
-col1, col2 = st.columns(2)
+try:
+    sch = requests.get(API + "/schema", timeout=5).json()
+except Exception:
+    st.error("API not reachable. In another terminal run: python -m uvicorn app:app")
+    st.stop()
+cats = sch["categories"]
+NP = "(not provided)"
 
-with col1:
-    person_age = st.number_input("Age", 18, 100, 28)
-    person_income = st.number_input("Annual Income (USD)", 0, 10000000, 45000)
-    loan_amnt = st.number_input("Loan Amount (USD)", 0, 100000, 12000)
-    loan_int_rate = st.number_input("Interest Rate (%)", 0.0, 30.0, 14.5)
+def pick(label, key):
+    v = st.selectbox(label, [NP] + cats[key])
+    return None if v == NP else v
 
-    credit_score = st.number_input("Credit Score", 300, 850, 620)
-    cb_person_cred_hist_length = st.number_input("Credit History (years)", 0, 50, 4)
-    previous_loan_defaults_on_file = st.selectbox("Prior Default?", [("No", 0), ("Yes", 1)], format_func=lambda x: x[0])
+c1, c2 = st.columns(2)
+with c1:
+    loan_amnt = st.number_input("Loan amount (USD)", 1000, 40000, 12000, step=500)
+    annual_inc = st.number_input("Annual income (USD)", 1000, 10000000, 55000, step=1000)
+    fico = st.number_input("FICO (low end of range)", 600, 850, 690)
+    dti = st.number_input("Debt-to-income (%)", 0.0, 100.0, 18.0)
+    revol_util = st.number_input("Revolving utilisation (%)", 0.0, 200.0, 45.0)
+    revol_bal = st.number_input("Revolving balance (USD)", 0, 2000000, 9500)
+    inq = st.number_input("Inquiries, last 6 months", 0, 10, 1)
+    cr_years = st.number_input("Credit history (years)", 0.0, 80.0, 12.5)
+with c2:
+    open_acc = st.number_input("Open accounts", 0, 80, 9)
+    total_acc = st.number_input("Total accounts", 0, 150, 20)
+    mort_acc = st.number_input("Mortgage accounts", 0, 30, 1)
+    delinq_2yrs = st.number_input("Delinquencies, last 2 years", 0, 30, 0)
+    pub_rec = st.number_input("Public records", 0, 20, 0)
+    pub_bk = st.number_input("Public-record bankruptcies", 0, 10, 0)
+    emp_length = pick("Employment length", "emp_length")
+    home = pick("Home ownership", "home_ownership")
+    verif = pick("Income verification", "verification_status")
+    purpose = pick("Loan purpose", "purpose")
 
-with col2:
-    person_gender = st.selectbox("Gender", [("Female", 0), ("Male", 1)], format_func=lambda x: x[0])
-    person_education = st.selectbox("Education",
-        [("High School", 0), ("Associate", 1), ("Bachelor", 2), ("Master", 3), ("Doctorate", 4)],
-        format_func=lambda x: x[0])
-    home_ownership = st.selectbox("Home Ownership", ["MORTGAGE", "OTHER", "OWN", "RENT"])
-    loan_intent = st.selectbox("Loan Intent", ["DEBTCONSOLIDATION", "EDUCATION", "HOMEIMPROVEMENT", "MEDICAL", "PERSONAL", "VENTURE"])
+has_delinq = st.checkbox("Has a past delinquency on file")
+m_delinq = st.number_input("Months since last delinquency", 0, 200, 36) if has_delinq else None
+has_rec = st.checkbox("Has a public record on file")
+m_rec = st.number_input("Months since last public record", 0, 200, 60) if has_rec else None
+cutoff = st.number_input("Approve if calibrated PD is at or below", 0.0, 1.0, float(sch["cutoff"]), step=0.005, format="%.3f")
+a = sch["assumptions"]
+st.caption(f"Default cutoff comes from assumed margin {a['margin']:.0%} and loss given default {a['lgd']:.0%} on the 2015 validation slice.")
 
-if st.button("Predict", type="primary"):
-    loan_percent_income = round(loan_amnt / person_income, 4) if person_income > 0 else 0.0
-    st.caption(f"📊 Loan % of Income (auto-calculated): **{loan_percent_income:.2%}**")
-
-    payload = {
-        "person_age": person_age,
-        "person_gender": person_gender[1],
-        "person_education": float(person_education[1]),
-        "person_income": person_income,
-        "loan_amnt": loan_amnt,
-        "loan_int_rate": loan_int_rate,
-        "loan_percent_income": loan_percent_income,
-        "cb_person_cred_hist_length": cb_person_cred_hist_length,
-        "credit_score": credit_score,
-        "previous_loan_defaults_on_file": previous_loan_defaults_on_file[1],
-        "person_home_ownership_OTHER": int(home_ownership == "OTHER"),
-        "person_home_ownership_OWN": int(home_ownership == "OWN"),
-        "person_home_ownership_RENT": int(home_ownership == "RENT"),
-        "loan_intent_EDUCATION": int(loan_intent == "EDUCATION"),
-        "loan_intent_HOMEIMPROVEMENT": int(loan_intent == "HOMEIMPROVEMENT"),
-        "loan_intent_MEDICAL": int(loan_intent == "MEDICAL"),
-        "loan_intent_PERSONAL": int(loan_intent == "PERSONAL"),
-        "loan_intent_VENTURE": int(loan_intent == "VENTURE"),
-    }
-
-    try:
-        response = requests.post("http://127.0.0.1:8000/predict", json=payload, timeout=10)
-        response.raise_for_status()
-        result = response.json()
-    except Exception as e:
-        st.error(f"Could not connect to API: {e}")
-        st.stop()
-
-    prob = result["approval_probability"]
-    label = result["label"]
-
-    if label == "Rejected":
-        st.error(f"⚠️ Rejected — model approval probability {prob*100:.1f}%")
+if st.button("Score", type="primary"):
+    body = dict(loan_amnt=loan_amnt, annual_inc=annual_inc, fico_range_low=fico, dti=dti, delinq_2yrs=delinq_2yrs,
+                inq_last_6mths=inq, mths_since_last_delinq=m_delinq, mths_since_last_record=m_rec, open_acc=open_acc,
+                pub_rec=pub_rec, revol_bal=revol_bal, revol_util=revol_util, total_acc=total_acc, mort_acc=mort_acc,
+                pub_rec_bankruptcies=pub_bk, cr_hist_months=cr_years * 12, emp_length=emp_length,
+                home_ownership=home, verification_status=verif, purpose=purpose)
+    r = requests.post(API + "/score", json=body, params={"cutoff": cutoff}, timeout=30)
+    if r.status_code != 200:
+        st.error(r.text)
     else:
-        st.success(f"✅ Approved — model approval probability {prob*100:.1f}%")
-
-    # --- SHAP Explanation Chart ---
-    st.markdown("### 🔍 Why this prediction?")
-    st.caption("Each bar shows how much a feature pushed the prediction toward approval (+) or rejection (−)")
-
-    drivers = result.get("top_drivers", [])
-    if drivers:
-        features = [d["feature"].replace("_", " ").title() for d in drivers]
-        values   = [d["shap"] for d in drivers]
-        colors   = ["#2ecc71" if v > 0 else "#e74c3c" for v in values]
-
-        fig, ax = plt.subplots(figsize=(7, 3.5))
-        bars = ax.barh(features[::-1], values[::-1], color=colors[::-1])
-        ax.axvline(0, color="gray", linewidth=0.8, linestyle="--")
-        ax.set_xlabel("SHAP value (change in approval probability)")
-        ax.set_title("Top 5 Feature Drivers")
-
-        red_patch  = mpatches.Patch(color="#e74c3c", label="Pushes toward rejection")
-        green_patch = mpatches.Patch(color="#2ecc71", label="Pushes toward approval")
-        ax.legend(handles=[red_patch, green_patch], fontsize=8)
-
-        plt.tight_layout()
-        st.pyplot(fig)
-
-        with st.expander("All feature SHAP values"):
-            shap_df = pd.DataFrame(
-                result["shap_values"].items(), columns=["Feature", "SHAP Value"]
-            ).sort_values("SHAP Value", key=abs, ascending=False)
-            st.dataframe(shap_df, use_container_width=True)
-
-# To run: streamlit run streamlit_app.py
+        j = r.json()
+        st.metric("Calibrated probability of default", f"{j['pd']:.1%}")
+        (st.success if j["decision"] == "approve" else st.error)(j["decision"].upper() + f" at cutoff {j['cutoff']:.3f}")
+        st.write("Largest single-feature effects on PD (occlusion vs a reference profile):")
+        st.table([{"feature": x["feature"], "effect on PD": f"{x['effect_on_pd']:+.3f}"} for x in j["top_drivers"]])
+        st.caption(j["note"])

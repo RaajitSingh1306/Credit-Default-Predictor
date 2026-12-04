@@ -1,0 +1,55 @@
+{
+  "missing_vs_present_train": {
+    "mths_since_last_delinq": {
+      "missing_share": 0.528,
+      "bad_rate_missing": 0.1302,
+      "bad_rate_present": 0.135
+    },
+    "mths_since_last_record": {
+      "missing_share": 0.854,
+      "bad_rate_missing": 0.1303,
+      "bad_rate_present": 0.1452
+    }
+  },
+  "home_ownership_train": {
+    "ANY": {
+      "bad_rate": 0.0,
+      "n": 1
+    },
+    "MORTGAGE": {
+      "bad_rate": 0.1092,
+      "n": 145509
+    },
+    "NONE": {
+      "bad_rate": 0.1714,
+      "n": 35
+    },
+    "OTHER": {
+      "bad_rate": 0.175,
+      "n": 40
+    },
+    "OWN": {
+      "bad_rate": 0.1401,
+      "n": 28779
+    },
+    "RENT": {
+      "bad_rate": 0.1564,
+      "n": 132098
+    }
+  },
+  "pd_sweep_typical_applicant": {
+    "mths_since_last_delinq": {
+      "None": 0.1588,
+      "24": 0.1331,
+      "36": 0.1369,
+      "60": 0.1457,
+      "96": 0.1546
+    },
+    "mths_since_last_record": {
+      "None": 0.1588,
+      "24": 0.1385,
+      "60": 0.1344,
+      "100": 0.1473
+    }
+  }
+}

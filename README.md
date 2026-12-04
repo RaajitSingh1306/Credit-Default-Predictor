@@ -1,203 +1,233 @@
-# Loan Approval Predictor: Random Forest, Ablation and TreeSHAP on a Synthetic Dataset
+# Credit PD: Out-of-Time Credit Risk Model on Lending Club (36-Month Loans, 2012-2015)
 
-A scikit-learn pipeline (cleaning, decision trees, class-weighted Random Forest, feature ablation, row-order check, TreeSHAP) with a FastAPI scoring service and a Streamlit front end. **The data is synthetic.** Every number below is copied from one seeded run (`run_all.py` -> `results/`), not from the notebook.
+A scikit-learn pipeline for probability of default on real, dated loans: cohort definition that handles censored outcomes, a time-based split, a WoE logistic scorecard, a gradient-boosting challenger, calibration, PSI drift checks, an expected-loss cutoff, a fairness check on a second dataset, and a FastAPI + Streamlit scoring demo.
 
-## 1. Data
+Every number below is copied from files in `results/` written by one run of `run_all.py` (which asserts 12 of them against frozen values), except the items marked **one-off diagnostic** in section 8. This replaces an earlier loan-approval audit on synthetic data, kept in `archive_loan_approval_audit/`.
 
-- **Source:** Kaggle `taweilo/loan-approval-classification-data` ("Loan Approval Classification"), described as synthetic enhancements of the Credit Risk dataset. 45,000 rows x 14 columns, no missing values, **no date column** (so no out-of-time split is possible).
-- **File:** `loan_data(best).csv`, SHA-256 `02b155f666b145b7f28d1c5224cb06da5d8dd9fa6863c9e5af5b0380bd265751`.
-- **Label:** `loan_status`, **1 = approved, 0 = rejected** per the dataset documentation. 22.2% of rows are 1 (10,000 of  44,990).
-- **Pipeline target:** predict `loan_status` as given. This is a loan-approval model, not a measured default model.
+## 1. Summary (out-of-time test: loans issued Jul-Dec 2015, n = 162,236)
 
-### Label direction caveat
+- **Ranking:** WoE scorecard AUC 0.656, gradient boosting 0.676, the lender's own interest rate alone 0.681, FICO alone 0.603. The two models use no lender-produced fields (grade, sub-grade, rate).
+- **Calibration:** raw boosting under-predicts (mean 0.133 vs actual 0.147, ECE 0.0147). Platt scaling fitted on the validation slice brings test ECE to 0.0033.
+- **Drift:** score PSI valid to test is 0.0046. One feature (`mort_acc`) is in the moderate band, 0.114.
+- **Cost:** under assumed margin 10% and loss given default 60%, a cutoff chosen on validation approves 52.0% of test loans at an 8.6% bad rate; profit 0.0227 per dollar of principal applied for, against 0.0000 for approving everyone. The model beats approve-all in all 12 cells of the assumption grid.
+- **Fairness (UCI credit-card data, not the main model):** removing sex, age and marital status costs no AUC (0.7676 vs 0.7683) and does not remove flag-rate gaps that follow real default-rate gaps.
 
-The documented meaning and the feature directions do not fully agree, and I have not resolved it:
+## 2. Data
 
-| Signal | Value | Reads like |
-| --- | --- | --- |
-| `previous_loan_defaults_on_file` = Yes | status 1 in 0 of 22,855 rows | approval policy (prior defaulters always 0) |
-| Mean `loan_int_rate`, status 1 vs 0 | 12.86% vs 10.48% | default risk |
-| Correlation of `loan_percent_income` with status | 0.385 | default risk |
-| Status-1 rate, renters vs owners | 32.4% vs 7.5% | default risk |
-| Median income, status 1 vs 0 | 50,629 vs 72,926 | default risk |
-| Correlation of `credit_score` with status | -0.007 | no signal |
+- **Primary source:** Lending Club accepted loans 2007-2018Q4, <https://www.kaggle.com/datasets/wordsforthewise/lending-club> (`accepted_2007_to_2018Q4.csv`, 1,675,133,810 bytes). Not included in this repo.
+- **Secondary source (fairness only):** UCI "Default of Credit Card Clients" (Taiwan, 2005), CSV copy `UCI_Credit_Card.csv`, 30,000 rows. Not included; place it in `data/`.
 
-The app therefore says "Approved / Rejected" and never "risk" or "default".
+### Cohort (`results/cohort_summary.json`)
 
-### Cleaning (cells match `run_all.py`)
+| Step | Rows |
+| --- | ---: |
+| Raw file | 2,260,701 |
+| Drop blank rows (33) | 2,260,668 |
+| 36-month term only | 1,609,754 |
+| Drop "Does not meet the credit policy" statuses | 1,607,316 |
+| Resolved loans only | 1,020,768 |
 
-- Dropped 10 rows (age > 100: 7 rows; experience > 60: 10 rows; overlapping) -> **44,990 clean rows**, age 20-78, experience 0-58.
-- Income capped (winsorized) at the 99th percentile, **$271,269**. 450 rows were above the cap; their status-1 rate is 12.9% vs 22.3% for the rest. They are capped, not dropped.
-- `person_emp_exp` dropped (correlation with age 0.952). Gender and prior default label-encoded, education ordinal (High School < Associate < Bachelor < Master < Doctorate), home ownership and loan intent one-hot (`drop_first`). **18 features.**
-- Stratified 80/20 split, seed 42: **35,992 train / 8,998 test**, status-1 rate 22.2% in both.
+- **Label:** bad = Charged Off or Default; good = Fully Paid. Current, Late and In Grace Period loans have no outcome yet and are dropped.
+- **Split by `issue_d`:**
 
-## 2. Results (test set, 8,998 rows)
+| Split | Issued | n | Bad rate |
+| --- | --- | ---: | ---: |
+| Train | 2012-01 to 2014-12 | 306,462 | 13.25% |
+| Valid | 2015-01 to 2015-06 | 120,790 | 15.12% |
+| Test | 2015-07 to 2015-12 | 162,236 | 14.71% |
 
-Label-1 columns = approved class. F1 is computed from the listed precision and recall.
+- **Why 2016 onward is excluded** (`results/vintage_table.csv`): unresolved share is 0.16% for 2015Q4 but 6.6% for 2016Q1 and 32.5%, 36.2%, 42.9% for 2016Q2-Q4. Over the same quarters the resolved bad rate jumps from 14.8% (2015Q4) to 16.1%, 22.4%, 22.8%, 21.4%. The likely cause is censoring (charge-offs are recorded before maturity while open loans are mostly good), but I did not test it. 2007-2011 is excluded as a different underwriting and macro regime (a design choice, not tested).
+- **Features:** application-time fields only, 17 numeric and 4 categorical (21 in total). Decisions and reasons are in `results/feature_decisions.csv`:
+  - Dropped: `installment` (with a fixed term it reveals the rate), `fico_range_high` (= low + 4), `application_type` (constant), `addr_state` and `zip_code` (geographic proxies), `initial_list_status` (see section 5).
+  - Benchmark only, never model inputs: `grade`, `sub_grade`, `int_rate` (the lender's own underwriting output).
+  - Derived: credit history in months at issue date, and `loan_amnt / annual_inc`. Impossible `dti` values (5 rows, negative or above 100) are set to missing.
+  - Post-origination fields (payments, recoveries, balances, last payment and credit-pull dates) are never loaded.
 
-| Model | Hyperparameters | Train acc | Test acc | Precision (1) | Recall (1) | F1 (1) | Test AUC |
-| --- | --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Full decision tree | unconstrained | 1.000 | 0.894 | 0.753 | 0.777 | 0.765 | 0.852 |
-| Shallow decision tree | `max_depth=4` | 0.909 | 0.909 | 0.859 | 0.706 | 0.775 | 0.943 |
-| Random Forest, unweighted | 100 trees | 1.000 | 0.930 | 0.896 | 0.777 | 0.832 | 0.975 |
-| Random Forest, balanced | 100 trees, `class_weight=balanced` | 0.999 | 0.927 | 0.820 | 0.861 | 0.840 | 0.976 |
+## 3. Models and results (`results/baseline_lc_grade.json`, `scorecard.json`, `gbm.json`)
 
-The unconstrained tree reaches depth 33 with 1.000 train accuracy and 0.894 test accuracy; limiting depth to 4 gives 0.909 test accuracy and a higher AUC (0.943 vs 0.852).
+- **Scorecard (`scorecard.py`):** each feature is cut into up to 10 quantile bins on train with a separate "Missing" bin; WoE is computed on train with 0.5 smoothing; L2 logistic regression (C = 1) on the WoE columns. It is not a points-scaled scorecard and bins are not constrained to be monotonic. All coefficients are positive. IV is in `results/iv_table.csv`; the largest is `fico_range_low` at 0.132.
+- **Challenger (`gbm.py`):** scikit-learn `HistGradientBoostingClassifier`, 15 leaves, learning rate 0.05, trees chosen on valid in steps of 25 up to 600 (550 selected).
+- **Ablation:** the same boosting model with the lender's `int_rate` and `sub_grade` added.
 
-### 2.1 Confusion matrices
+Test set:
 
-Depth-4 tree:
+| Model | AUC | Gini | KS |
+| --- | ---: | ---: | ---: |
+| FICO alone | 0.603 | 0.207 | 0.155 |
+| WoE scorecard (no lender fields) | 0.656 | 0.312 | 0.224 |
+| Gradient boosting (no lender fields) | 0.676 | 0.353 | 0.254 |
+| Lender interest rate alone | 0.681 | 0.362 | 0.267 |
+| Lender sub-grade alone | 0.681 | 0.363 | 0.267 |
+| Gradient boosting + lender rate and sub-grade | 0.697 | 0.394 | 0.288 |
 
-```text
-                      Predicted 0    Predicted 1
-Actual 0 (rejected)      6766            232
-Actual 1 (approved)       588           1412
-```
+AUC by split: scorecard 0.651 / 0.652 / 0.656 (train / valid / test); boosting 0.701 / 0.670 / 0.676. The scorecard shows no train-test gap; boosting overfits mildly. Test AUC is slightly above valid for every model, which I did not investigate.
 
-Balanced Random Forest:
+## 4. Calibration (`results/calibration.json`, `calibration_table.csv`)
 
-```text
-                      Predicted 0    Predicted 1
-Actual 0 (rejected)      6621            377
-Actual 1 (approved)       278           1722
-```
+| Test set | Mean predicted | Brier | ECE | AUC |
+| --- | ---: | ---: | ---: | ---: |
+| Actual bad rate | 0.1471 | | | |
+| Raw boosting | 0.1326 | 0.1195 | 0.0147 | 0.6764 |
+| Platt (fit on valid) | 0.1463 | 0.11924 | 0.0033 | 0.6764 |
+| Isotonic (fit on valid) | 0.1462 | 0.11926 | 0.0027 | 0.6762 |
 
-Class weights `balanced` (0.6429 for class 0, 2.2495 for class 1) change the trade-off, not the AUC: false negatives for label 1 fall from 446 (unweighted forest) to 278, recall rises 0.777 -> 0.861, and precision falls 0.896 -> 0.820. AUC is 0.976 vs 0.975.
+Platt is used: two parameters, monotone, no AUC change, and isotonic is only 0.0006 better on ECE. Valid sits directly before test in time, which flatters recalibration; in production the calibrator would be refit on the most recent resolved cohort.
 
-> **Version dependence.** These forests were fitted on scikit-learn 1.9.0. An earlier run of the same code on scikit-learn 1.8.0 gave a balanced-forest recall of 0.760, not 0.861. I have not identified why. All numbers here are from one run on Python 3.12.10, scikit-learn 1.9.0.
+## 5. Drift (`results/psi_features.csv`, `psi_score.json`)
 
-### 2.2 One rule explains much of the score
+- Reference is train. Rule of thumb: under 0.10 stable, 0.10-0.25 moderate.
+- **Score PSI, valid to test: 0.0046.** Train scores were not saved, so the reference here is valid, not train.
+- **Features, train to test:** `mort_acc` 0.114 (moderate; 0.108 train to valid), `verification_status` 0.094, `mths_since_last_record` 0.064; the rest are under 0.04.
+- `mort_acc` has 2% missing in train and none in valid or test (from 2014Q1 on). A reporting change in 2012-2013 is the likely cause; I did not check quarter by quarter.
+- **`initial_list_status` was dropped** after PSI 0.42 (train to test) with IV 0.0009. Its listing mix swings by quarter (0.38-0.73 share "w" over 2014Q1-2015Q4); the cause is not established. This is the one decision informed by test-set feature distributions (not outcomes). Dropping it moved test AUC by less than 0.001 (outputs before the drop are in `results/pre_drop/`).
 
-`previous_loan_defaults_on_file` = Yes is always status 0 (22,855 of 22,855). The single rule "prior default = No" already gives **AUC 0.827**, and the full forest reaches 0.976. Treat the headline AUC as partly this deterministic rule.
+## 6. Expected-loss cutoff (`results/cost_threshold.csv`)
 
-### 2.3 Feature ablation
+- Approve a loan when calibrated PD is at or below the cutoff. A good approved loan earns margin `m` x principal; a bad approved loan loses `L` x principal. The cutoff maximises realised value on valid and is applied unchanged to test. Break-even PD is `m / (m + L)`.
+- **Margin and loss given default are assumptions, not data.** Profit is value summed over approved test loans divided by principal summed over all test loans (declined ones included).
+- Headline case (`m` = 0.10, `L` = 0.60): cutoff about 0.137, approve rate 52.0%, bad rate among approved 8.6%, profit 0.0227 per dollar, approve-all 0.0000.
 
-Drop the strongest features, refit the depth-4 tree and the balanced forest, and re-score on the same test set. CV columns are 5-fold expanding-window `TimeSeriesSplit` on the original row order and on shuffled rows (population std).
+| m | L | Approve rate | Profit, model | Profit, approve-all |
+| ---: | ---: | ---: | ---: | ---: |
+| 0.05 | 0.5 | 0.260 | 0.0055 | -0.0286 |
+| 0.05 | 0.6 | 0.204 | 0.0041 | -0.0429 |
+| 0.05 | 0.7 | 0.172 | 0.0031 | -0.0571 |
+| 0.05 | 0.8 | 0.129 | 0.0025 | -0.0714 |
+| 0.10 | 0.5 | 0.632 | 0.0282 | 0.0143 |
+| 0.10 | 0.6 | 0.520 | 0.0227 | 0.0000 |
+| 0.10 | 0.7 | 0.409 | 0.0187 | -0.0143 |
+| 0.10 | 0.8 | 0.359 | 0.0158 | -0.0286 |
+| 0.15 | 0.5 | 0.831 | 0.0623 | 0.0571 |
+| 0.15 | 0.6 | 0.696 | 0.0532 | 0.0429 |
+| 0.15 | 0.7 | 0.633 | 0.0455 | 0.0286 |
+| 0.15 | 0.8 | 0.582 | 0.0393 | 0.0143 |
 
-| Dropped | Tree AUC | Forest AUC | Forest recall (1) | CV, original order | CV, shuffled | Top 3 mean abs SHAP |
-| --- | :---: | :---: | :---: | :---: | :---: | --- |
-| none (full model) | 0.943 | 0.976 | 0.861 | 0.967 +/- 0.007 | 0.973 +/- 0.002 | `previous_loan_defaults_on_file`, `loan_int_rate`, `loan_percent_income` |
-| `previous_loan_defaults_on_file` | 0.864 | 0.929 | 0.715 | 0.906 +/- 0.022 | 0.922 +/- 0.008 | `loan_int_rate`, `loan_percent_income`, `person_income` |
-| `loan_int_rate` | 0.919 | 0.954 | 0.805 | 0.936 +/- 0.017 | 0.953 +/- 0.003 | `previous_loan_defaults_on_file`, `loan_percent_income`, `person_home_ownership_RENT` |
-| both | 0.770 | 0.868 | 0.592 | 0.823 +/- 0.043 | 0.863 +/- 0.009 | `loan_percent_income`, `person_income`, `person_home_ownership_RENT` |
+- The cutoff is chosen on valid, whose bad rate (15.1%) is above test (14.7%).
+- Lending Club data contains only loans the lender accepted, so none of this speaks to rejected applicants. Margin and loss are flat per dollar, with no timing, prepayment or recovery modelling.
 
-Dropping both leaves forest AUC 0.868 (a loss of 0.107): income, loan-to-income ratio and renting still carry signal.
+## 7. Fairness check on UCI data (`results/fairness_uci_groups.csv`, `fairness_uci_pairs.csv`)
 
-### 2.4 Row order is not random
+Lending Club has no sex or age field, so the main model cannot be audited this way. This section uses a different dataset, a different model and a random split.
 
-Ordered `TimeSeriesSplit` has no time meaning here (no date column), but the file's row order carries information. Fold 5 scores highest in every ordered run:
+- **Setup:** stratified random 60/20/20 split (seed 0; test n = 6,000). Boosting trained without `SEX`, `AGE` and `MARRIAGE`; `EDUCATION` is kept as a feature and may act as a proxy (its undocumented codes 0, 5 and 6 are left as given). A comparison model includes the three columns. A client is flagged when the score reaches the validation-set quantile matching the base rate; the realised test flag rate was 19.9%, which I did not investigate.
+- **AUC:** 0.7676 without the protected columns, 0.7683 with them.
+- Group table (model without protected columns, test):
 
-| Fold | Train rows | Test rows | Test status-1 rate (ordered) | AUC (ordered) | Test status-1 rate (shuffled) | AUC (shuffled) |
-| :---: | ---: | ---: | :---: | :---: | :---: | :---: |
-| 1 | 7,500 | 7,498 | 19.3% | 0.960 | 22.4% | 0.969 |
-| 2 | 14,998 | 7,498 | 22.9% | 0.966 | 22.3% | 0.974 |
-| 3 | 22,496 | 7,498 | 19.5% | 0.966 | 21.9% | 0.975 |
-| 4 | 29,994 | 7,498 | 6.7% | 0.960 | 21.8% | 0.974 |
-| 5 | 37,492 | 7,498 | 38.6% | 0.980 | 22.6% | 0.975 |
+| Attribute | Group | n | Default rate | Mean predicted | Flag rate | FPR | AUC |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| sex | female | 3,621 | 0.205 | 0.208 | 0.188 | 0.113 | 0.764 |
+| sex | male | 2,379 | 0.245 | 0.226 | 0.217 | 0.121 | 0.770 |
+| age | <30 | 1,958 | 0.216 | 0.232 | 0.221 | 0.132 | 0.782 |
+| age | 30-39 | 2,280 | 0.211 | 0.201 | 0.183 | 0.115 | 0.756 |
+| age | 40-49 | 1,216 | 0.227 | 0.203 | 0.179 | 0.097 | 0.757 |
+| age | 50+ | 546 | 0.273 | 0.243 | 0.236 | 0.111 | 0.795 |
+| marital | married | 2,691 | 0.239 | 0.214 | 0.199 | 0.109 | 0.771 |
+| marital | single | 3,234 | 0.207 | 0.216 | 0.200 | 0.121 | 0.767 |
+| marital | other | 75 | 0.213 | 0.222 | 0.200 | 0.153 | 0.689 |
 
-Mean of folds 1-4 vs fold 5, per ablation (AUC):
+- Signed differences against a reference group, 1,000-resample bootstrap 95% intervals:
 
-| Dropped | Ordered, folds 1-4 | Ordered, fold 5 | Shuffled, folds 1-4 | Shuffled, fold 5 |
-| --- | :---: | :---: | :---: | :---: |
-| none (full model) | 0.963 | 0.980 | 0.973 | 0.975 |
-| `previous_loan_defaults_on_file` | 0.897 | 0.942 | 0.921 | 0.926 |
-| `loan_int_rate` | 0.929 | 0.966 | 0.952 | 0.955 |
-| both | 0.802 | 0.905 | 0.861 | 0.870 |
+| Comparison | Default rate | Flag rate | False-positive rate |
+| --- | --- | --- | --- |
+| male - female | +0.040 (0.019, 0.063) | +0.030 (0.011, 0.051) | +0.008 (-0.010, 0.026) |
+| <30 - 30-39 | +0.005 (-0.020, 0.030) | +0.038 (0.014, 0.062) | +0.017 (-0.007, 0.040) |
+| 40-49 - 30-39 | +0.016 (-0.011, 0.046) | -0.004 (-0.028, 0.023) | -0.018 (-0.042, 0.007) |
+| 50+ - 30-39 | +0.062 (0.023, 0.105) | +0.053 (0.016, 0.094) | -0.004 (-0.038, 0.029) |
+| single - married | -0.032 (-0.051, -0.010) | +0.001 (-0.020, 0.022) | +0.012 (-0.005, 0.031) |
 
-Splitting the rows into 6 contiguous blocks (out-of-fold AUC from shuffled 5-fold CV over all data):
+- **Reading:** no false-positive-rate interval excludes zero, but their half-widths are about 0.025, so gaps of 2-3 points are not ruled out. Flag-rate gaps for sex and 50+ follow default-rate gaps. Under-30 is flagged 3.8 points more than 30-39 with no detectable default gap; I did not trace which feature drives this. There are 15 intervals, so about one excluding zero by chance is expected. Single and married are flagged at the same rate although their default rates differ by 3 points. The "other" marital group (75 rows) is too small to read.
+- A first version of this analysis used max-minus-min gaps whose bootstrap intervals were invalid; that file is deleted and `fairness_uci_pairs.csv` replaces it.
 
-| Block | Rows | Status-1 rate | Std errors from overall rate | Prior-default share | Mean int rate | OOF AUC |
-| :---: | ---: | :---: | :---: | :---: | :---: | :---: |
-| 1 | 7,499 | 26.4% | 8.8 | 48.8% | 11.04 | 0.976 |
-| 2 | 7,499 | 19.3% | -6.1 | 54.1% | 10.83 | 0.972 |
-| 3 | 7,498 | 22.9% | 1.4 | 49.6% | 11.15 | 0.971 |
-| 4 | 7,498 | 19.5% | -5.7 | 51.0% | 10.99 | 0.972 |
-| 5 | 7,498 | 6.7% | -32.4 | 60.4% | 10.68 | 0.970 |
-| 6 | 7,498 | 38.6% | 34.0 | 40.9% | 11.34 | 0.982 |
+## 8. Serving
 
-Binomial noise at ~7,500 rows is about 0.5 percentage points, so the class mix drifts with row position far beyond chance. Fold 5 is block 6 (highest status-1 rate, lowest prior-default share, highest OOF AUC 0.982). **Established:** row order is not random and shuffling removes the fold-5 jump. **Not established:** why block 6 is easier to rank. Use shuffled CV for model comparison.
+- `app.py` (FastAPI) loads `models/credit_pd.joblib` (boosting model, Platt calibrator, category maps, reference profile, cutoff). `GET /schema` returns allowed category values and the default cutoff; `POST /score` takes raw application fields (no sex or age field; loan-to-income is computed server-side) and returns calibrated PD, an approve/decline decision at the cutoff (overridable with `?cutoff=`) and five drivers.
+- **Drivers are single-feature occlusion, not SHAP and not adverse-action reasons.** Each feature is replaced by a reference value (train median, most common category, or "missing" for fields missing in over half of train rows) and the change in calibrated PD is reported. In the demo's default form, leaving employment length unspecified raised PD by 4.3 points against the reference category.
+- `streamlit_app.py` calls the API at `http://127.0.0.1:8000`. Categorical fields left as "(not provided)" are scored as "Missing".
+- **Latency** (`results/latency_repeats.json`, in-process `app.score` with a 21-row batch, 200 calls per run, no HTTP, one Windows 11 machine with 16 logical cores, Python 3.15.2). Three interleaved repetitions per setting:
 
-### 2.5 Global importance
+| Threads | p50 (ms) | p95 (ms) | max (ms) |
+| --- | --- | --- | --- |
+| 1 (shipped default, set in `app.py`) | 6.86-6.87 | 7.76-7.92 | 9.48-11.34 |
+| 16 | 16.72-17.25 | 24.05-24.43 | 30.70-38.26 |
 
-Gini importance of the unconstrained tree next to mean absolute TreeSHAP of the balanced forest, computed on 500 test rows sampled with seed 42. `TreeExplainer` is called without a background set, and values are in probability units of class 1 (approved).
+Absolute numbers varied by up to 5x between sessions (the same 16-thread configuration gave p50 91 ms in an earlier standalone run, kept in `results/latency_default_threads.json`); the cause is not identified. Treat the one-thread-versus-16 comparison as reliable and the absolute values as machine-specific. `results/latency.json` holds one run of `bench_latency.py` in the shipped configuration.
 
-| Rank (by SHAP) | Feature | Mean abs SHAP | Gini (full tree) |
-| :---: | --- | :---: | :---: |
-| 1 | `previous_loan_defaults_on_file` | 0.2396 | 0.2952 |
-| 2 | `loan_int_rate` | 0.1003 | 0.1702 |
-| 3 | `loan_percent_income` | 0.0809 | 0.1577 |
-| 4 | `person_income` | 0.0546 | 0.1250 |
-| 5 | `person_home_ownership_RENT` | 0.0469 | 0.0401 |
-| 6 | `credit_score` | 0.0217 | 0.0570 |
-| 7 | `loan_intent_VENTURE` | 0.0206 | 0.0076 |
-| 8 | `loan_amnt` | 0.0192 | 0.0330 |
-| 9 | `person_home_ownership_OWN` | 0.0127 | 0.0068 |
-| 10 | `loan_intent_EDUCATION` | 0.0102 | 0.0080 |
+### One-off diagnostics (`check_missing.py` -> `results/missing_field_check.json`, `latency_repeats.py`; neither is part of `run_all.py`)
 
-## 3. Serving
+- In train, loans with no `mths_since_last_delinq` default at 13.0% (53% of rows) against 13.5% when present; for `mths_since_last_record`, 13.0% (85% of rows) against 14.5%.
+- Yet for a typical applicant, the model gives a missing `mths_since_last_delinq` a higher PD (0.1588) than values of 24, 36, 60 and 96 months (0.1331, 0.1369, 0.1457, 0.1546), and `mths_since_last_record` is not monotone either (24 months 0.1385, 60 months 0.1344, 100 months 0.1473). Both fields have IV below 0.004. The cause is not identified; see section 9.
+- Train bad rate by home ownership: MORTGAGE 10.9% (145,509 loans), OWN 14.0% (28,779), RENT 15.6% (132,098).
 
-- `app.py` (FastAPI) loads `models/model.pkl`, the balanced forest written by `run_all.py` (18 features, scikit-learn 1.9.0). `POST /predict` returns `prediction` (1 = approved), `label` (`Approved` / `Rejected`), `approval_probability`, `shap_values` and the top-5 `top_drivers`.
-- `streamlit_app.py` calls the API at `http://127.0.0.1:8000`; income and loan amount are in USD.
-- Example from `results/latency.json` (28-year-old renter, $45,000 income, $12,000 loan at 14.5%, credit score 620): no prior default -> `prediction` 1, `Approved`, `approval_probability` 0.97; with a prior default -> `prediction` 0, `Rejected`, `approval_probability` 0.12. These are model outputs on synthetic data, not credit decisions.
-- **Latency:** `bench_latency.py` times `app.predict` in-process (model, probabilities and TreeSHAP, no HTTP): **p50 120.25 ms, p95 131.43 ms, max 278.37 ms** over 200 calls on Windows-11-10.0.26300-SP0, Python 3.12.10.
-- `predict_proba` is raw forest output from a class-weighted model; **it is not calibrated**.
+## 9. Limitations and open items
 
-## 4. Reproduce
+- One lender, one product (36-month loans), US issues 2012-2015. Accepted loans only; no reject inference.
+- Margin and loss given default are assumptions; the cutoff is selected on realised outcomes in the validation slice.
+- Platt calibration is fit on the slice adjacent to test; the 0.0033 ECE will not generalise to a longer gap.
+- Boosting overfits mildly (train 0.701, test 0.676). Hyperparameters beyond the tree count were not tuned.
+- The scorecard has no monotonicity constraint on bins and no points scaling; only coefficient signs were checked.
+- Open: the boosting model's response to missing `mths_since_last_delinq` and `mths_since_last_record` runs against the raw bad rates (section 8). No ablation without those two fields was run.
+- `mort_acc` is in the moderate PSI band; its cause (likely a 2012-2013 reporting artifact) is unverified. No train-to-test score PSI.
+- Drivers are occlusion effects against a reference profile, not reasons for a decision. This is a research demo, not a lending tool.
+- Fairness results come from a different dataset, a different model and a random split, and do not transfer to the Lending Club model; the 19.9% flag rate and the under-30 flag-rate gap are unexplained.
+- Results were checked on one environment (below). Behaviour across scikit-learn versions was not tested; an earlier project in this repo found version-dependent results.
+
+## 10. Reproduce
 
 ```powershell
 python -m venv venv
 .\venv\Scripts\Activate.ps1
-pip install -r requirements.txt            # pinned to the versions below
-python run_all.py "loan_data(best).csv"    # fits 51 forests; writes results/ and models/model.pkl
-python bench_latency.py                    # writes results/latency.json
-uvicorn app:app --port 8000                # terminal 1
-streamlit run streamlit_app.py             # terminal 2
+python -m pip install -r requirements.txt
+# put accepted_2007_to_2018Q4.csv in the project root
+# optional, for the fairness step: put UCI_Credit_Card.csv in data\
+python run_all.py          # about 2.5 minutes on the author's machine (147 s, 10 steps)
+python -m uvicorn app:app                      # terminal 1
+python -m streamlit run streamlit_app.py       # terminal 2
 ```
 
-`main.ipynb` is exploration (EDA, first models, plots in `output/`); it is not the source of any number here. Run it in the same interpreter.
-
-Recorded run:
+`run_all.py` runs each step, logs to `results/logs/`, and ends with a PASS/FAIL table of 12 frozen numbers (tolerance 0.0005). A PASS run means the numbers in this README reproduce on that machine and these versions.
 
 | Item | Value |
 | --- | --- |
-| python | `3.12.10` |
-| platform | `Windows-11-10.0.26300-SP0` |
-| pandas | `3.0.5` |
-| numpy | `2.5.3` |
-| scikit-learn | `1.9.0` |
-| shap | `0.52.0` |
-| matplotlib | `3.10.8` |
-| joblib | `1.5.1` |
-| fastapi | `0.141.1` |
-| streamlit | `1.63.0` |
-| seed | `42` |
-| data date range | none (file has no date column) |
+| python | 3.15.2 |
+| platform | Windows-11-10.0.26300-SP0 |
+| pandas | 3.1.1 |
+| numpy | 2.5.5 |
+| scikit-learn | 1.9.1 |
+| scipy | 1.18.1 |
+| pyarrow | 26.0.1 |
+| joblib | 1.6.0 |
+| fastapi | 0.165.0 |
+| streamlit | 1.67.0 |
+| seeds | model `random_state=0`; fairness split and bootstrap seed 0 |
+| data date range | cohort issued 2012-01 to 2015-12 |
 
-## 5. Limitations
-
-- Synthetic data; no out-of-time validation and no way to build one.
-- The label meaning is documented as approval but several features point the other way (section 1). Results say how well the label can be reproduced, not how well defaults can be predicted.
-- A deterministic prior-default rule gives AUC 0.827 alone; headline AUC overstates the modelling contribution.
-- Row order carries class-mix information (section 2.4); ordered CV is not a time split.
-- One seed and one split, no confidence intervals. `balanced` forest recall changed between scikit-learn 1.8.0 and 1.9.0.
-- No probability calibration; fixed 0.5 threshold; no cost matrix.
-- `person_gender` is a model input, and no fairness audit was run.
-
-## 6. Layout
+## 11. Layout
 
 ```text
-run_all.py                one seeded run -> results/, models/model.pkl
+build_cohort.py           raw CSV -> data/cohort.parquet, cohort/vintage/feature tables, lender-grade baselines
+features.py               shared feature construction
+scorecard.py              WoE logistic scorecard
+gbm.py                    boosting challenger and lender-rate ablation
+calib.py                  Platt / isotonic calibration, writes data/preds.parquet
+psi.py                    feature and score PSI
+cost.py                   expected-loss cutoff grid
+train_final.py            final model artifact -> models/credit_pd.joblib
 bench_latency.py          in-process latency -> results/latency.json
+fairness.py               UCI group metrics (random split)
+fairness_pairs.py         signed differences with bootstrap intervals
+check_missing.py          one-off diagnostic (section 8)
+latency_repeats.py        one-off interleaved latency runs (section 8)
+run_all.py                runs all steps and checks 12 frozen numbers
 app.py                    FastAPI scoring service
 streamlit_app.py          Streamlit front end
-main.ipynb                exploration
-results/                  results.json, ablation_results.csv, fold_results.csv, latency.json, run.log
-models/model.pkl          balanced forest served by app.py
-output/                   notebook figures
+results/                  all outputs; results/pre_drop/ holds outputs before dropping initial_list_status
+data/                     cohort.parquet, preds.parquet, UCI CSV (git-ignored)
+models/credit_pd.joblib   served model artifact
+archive_loan_approval_audit/   earlier synthetic-data loan-approval audit
 requirements.txt          pinned versions
-loan_data(best).csv       dataset
 ```
 
-## 7. License and disclaimer
+## 12. License and disclaimer
 
-MIT. Educational portfolio project on synthetic data; not a credit-scoring system.
+MIT. Educational portfolio project; not a credit-scoring system. The Lending Club and UCI datasets belong to their publishers; check their terms before redistributing any data.
+

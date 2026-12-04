@@ -1,0 +1,21 @@
+{
+  "actual_test_bad_rate": 0.1471,
+  "raw": {
+    "mean_pred": 0.1322,
+    "brier": 0.11951,
+    "ece": 0.0151,
+    "auc": 0.6763
+  },
+  "platt": {
+    "mean_pred": 0.146,
+    "brier": 0.11924,
+    "ece": 0.0033,
+    "auc": 0.6763
+  },
+  "isotonic": {
+    "mean_pred": 0.146,
+    "brier": 0.11926,
+    "ece": 0.0034,
+    "auc": 0.6762
+  }
+}

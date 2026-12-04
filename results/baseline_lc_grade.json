@@ -1,0 +1,37 @@
+{
+  "env": {
+    "python": "3.15.2",
+    "pandas": "3.1.1",
+    "sklearn": "1.9.1"
+  },
+  "valid_int_rate": {
+    "auc": 0.6748,
+    "gini": 0.3497,
+    "ks": 0.2555
+  },
+  "valid_sub_grade_ord": {
+    "auc": 0.675,
+    "gini": 0.3501,
+    "ks": 0.2554
+  },
+  "valid_neg_fico": {
+    "auc": 0.5987,
+    "gini": 0.1974,
+    "ks": 0.1509
+  },
+  "test_int_rate": {
+    "auc": 0.6812,
+    "gini": 0.3624,
+    "ks": 0.2667
+  },
+  "test_sub_grade_ord": {
+    "auc": 0.6814,
+    "gini": 0.3629,
+    "ks": 0.2665
+  },
+  "test_neg_fico": {
+    "auc": 0.6034,
+    "gini": 0.2068,
+    "ks": 0.1545
+  }
+}

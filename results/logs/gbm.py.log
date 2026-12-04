@@ -1,0 +1,2 @@
+gbm_no_grade {"best_iter_on_valid": 550, "train": {"auc": 0.7009, "gini": 0.4017, "ks": 0.2915}, "valid": {"auc": 0.67, "gini": 0.3401, "ks": 0.2485}, "test": {"auc": 0.6764, "gini": 0.3528, "ks": 0.2537}}
+gbm_with_rate {"best_iter_on_valid": 550, "train": {"auc": 0.7143, "gini": 0.4286, "ks": 0.31}, "valid": {"auc": 0.6908, "gini": 0.3816, "ks": 0.2788}, "test": {"auc": 0.697, "gini": 0.394, "ks": 0.288}}

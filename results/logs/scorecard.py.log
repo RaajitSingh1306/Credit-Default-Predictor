@@ -1,0 +1,46 @@
+dti set to NaN: 5
+               feature     iv  n_bins
+        fico_range_low 0.1320      10
+            annual_inc 0.0870      10
+                   dti 0.0475      10
+           loan_to_inc 0.0431      10
+        home_ownership 0.0390       4
+              mort_acc 0.0379       6
+               purpose 0.0220       9
+            revol_util 0.0207      11
+        inq_last_6mths 0.0202       3
+        cr_hist_months 0.0199      10
+             revol_bal 0.0178      10
+            emp_length 0.0175      12
+             total_acc 0.0093      10
+   verification_status 0.0092       3
+             loan_amnt 0.0078      10
+mths_since_last_record 0.0031      11
+mths_since_last_delinq 0.0014      11
+           delinq_2yrs 0.0011       2
+               pub_rec 0.0005       2
+  pub_rec_bankruptcies 0.0005       2
+              open_acc 0.0003      10
+negative coefs (WoE is bad/good so these are unexpected): {}
+{
+  "env": {
+    "python": "3.15.2",
+    "pandas": "3.1.1",
+    "sklearn": "1.9.1"
+  },
+  "train": {
+    "auc": 0.6513,
+    "gini": 0.3027,
+    "ks": 0.2186
+  },
+  "valid": {
+    "auc": 0.6518,
+    "gini": 0.3036,
+    "ks": 0.2197
+  },
+  "test": {
+    "auc": 0.6562,
+    "gini": 0.3123,
+    "ks": 0.224
+  }
+}

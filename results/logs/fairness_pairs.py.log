@@ -1,0 +1,17 @@
+check: AUC 0.7676 flag rate 0.199
+    attr  group     ref  n_group  n_ref       metric    diff   ci_lo   ci_hi
+     sex   male  female     2379   3621 default_rate  0.0403  0.0194  0.0630
+     sex   male  female     2379   3621    flag_rate  0.0298  0.0109  0.0509
+     sex   male  female     2379   3621          fpr  0.0082 -0.0095  0.0263
+age_band    <30   30-39     1958   2280 default_rate  0.0050 -0.0202  0.0304
+age_band    <30   30-39     1958   2280    flag_rate  0.0377  0.0136  0.0622
+age_band    <30   30-39     1958   2280          fpr  0.0165 -0.0068  0.0401
+age_band  40-49   30-39     1216   2280 default_rate  0.0164 -0.0105  0.0462
+age_band  40-49   30-39     1216   2280    flag_rate -0.0036 -0.0280  0.0230
+age_band  40-49   30-39     1216   2280          fpr -0.0182 -0.0419  0.0067
+age_band    50+   30-39      546   2280 default_rate  0.0624  0.0230  0.1049
+age_band    50+   30-39      546   2280    flag_rate  0.0534  0.0161  0.0940
+age_band    50+   30-39      546   2280          fpr -0.0042 -0.0375  0.0292
+    marr single married     3234   2691 default_rate -0.0317 -0.0513 -0.0099
+    marr single married     3234   2691    flag_rate  0.0009 -0.0201  0.0216
+    marr single married     3234   2691          fpr  0.0119 -0.0052  0.0314

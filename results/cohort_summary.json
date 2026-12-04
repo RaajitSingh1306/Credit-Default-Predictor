@@ -1,0 +1,27 @@
+{
+  "rows_raw": 2260701,
+  "after_blank_drop": 2260668,
+  "after_36m": 1609754,
+  "after_policy_drop": 1607316,
+  "after_unresolved_drop": 1020768,
+  "splits": {
+    "train": {
+      "from": "2012-01-01",
+      "to": "2014-12-31",
+      "n": 306462,
+      "bad_rate": 0.1325
+    },
+    "valid": {
+      "from": "2015-01-01",
+      "to": "2015-06-30",
+      "n": 120790,
+      "bad_rate": 0.1512
+    },
+    "test": {
+      "from": "2015-07-01",
+      "to": "2015-12-31",
+      "n": 162236,
+      "bad_rate": 0.1471
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "bootstrap_resamples": 500,
+  "seed": 0,
+  "n_test": 162236,
+  "auc": {
+    "gbm": {
+      "point": 0.6764,
+      "ci95": [
+        0.6729,
+        0.6799
+      ]
+    },
+    "lender_int_rate": {
+      "point": 0.6812,
+      "ci95": [
+        0.6782,
+        0.6852
+      ]
+    },
+    "fico_alone": {
+      "point": 0.6034,
+      "ci95": [
+        0.5997,
+        0.607
+      ]
+    }
+  },
+  "auc_diff": {
+    "gbm_minus_lender_int_rate": {
+      "point": -0.0048,
+      "ci95": [
+        -0.0079,
+        -0.0016
+      ],
+      "excludes_zero": true
+    },
+    "gbm_minus_fico_alone": {
+      "point": 0.073,
+      "ci95": [
+        0.0696,
+        0.0766
+      ],
+      "excludes_zero": true
+    }
+  },
+  "cost_grid_wins": {
+    "lender_int_rate": 11,
+    "fico_alone": 0
+  }
+}

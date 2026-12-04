@@ -6,10 +6,10 @@ Every number below is copied from files in `results/` written by one run of `run
 
 ## 1. Summary (out-of-time test: loans issued Jul-Dec 2015, n = 162,236)
 
-- **Ranking:** WoE scorecard AUC 0.656, gradient boosting 0.676, the lender's own interest rate alone 0.681, FICO alone 0.603. The two models use no lender-produced fields (grade, sub-grade, rate).
+- **Ranking:** WoE scorecard AUC 0.656, gradient boosting 0.676, the lender's own interest rate alone 0.681, FICO alone 0.603. The two models use no lender-produced fields (grade, sub-grade, rate). The lender's rate alone ranks better than the boosting model (AUC difference -0.0048, 95% bootstrap interval -0.0079 to -0.0016); the boosting model beats FICO alone (section 6.1).
 - **Calibration:** raw boosting under-predicts (mean 0.133 vs actual 0.147, ECE 0.0147). Platt scaling fitted on the validation slice brings test ECE to 0.0033.
 - **Drift:** score PSI valid to test is 0.0046. One feature (`mort_acc`) is in the moderate band, 0.114.
-- **Cost:** under assumed margin 10% and loss given default 60%, a cutoff chosen on validation approves 52.0% of test loans at an 8.6% bad rate; profit 0.0227 per dollar of principal applied for, against 0.0000 for approving everyone. The model beats approve-all in all 12 cells of the assumption grid.
+- **Cost:** under assumed margin 10% and loss given default 60%, a cutoff chosen on validation approves 52.0% of test loans at an 8.6% bad rate; profit 0.0227 per dollar of principal applied for, against 0.0000 for approving everyone. The model beats approve-all in all 12 cells of the assumption grid; a cutoff on the lender's own interest rate earns more than the model in 11 of 12 (section 6.1).
 - **Fairness (UCI credit-card data, not the main model):** removing sex, age and marital status costs no AUC (0.7676 vs 0.7683) and does not remove flag-rate gaps that follow real default-rate gaps.
 
 ## 2. Data
@@ -27,7 +27,7 @@ Every number below is copied from files in `results/` written by one run of `run
 | Drop "Does not meet the credit policy" statuses | 1,607,316 |
 | Resolved loans only | 1,020,768 |
 
-- **Label:** bad = Charged Off or Default; good = Fully Paid. Current, Late and In Grace Period loans have no outcome yet and are dropped.
+- **Label:** bad = Charged Off or Default; good = Fully Paid. Current, Late and In Grace Period loans have no outcome yet and are dropped. The label is default at any point in the 36-month life of the loan, so the model estimates lifetime PD for this product, not a 12-month PD.
 - **Split by `issue_d`:**
 
 | Split | Issued | n | Bad rate |
@@ -104,6 +104,42 @@ Platt is used: two parameters, monotone, no AUC change, and isotonic is only 0.0
 
 - The cutoff is chosen on valid, whose bad rate (15.1%) is above test (14.7%).
 - Lending Club data contains only loans the lender accepted, so none of this speaks to rejected applicants. Margin and loss are flat per dollar, with no timing, prepayment or recovery modelling.
+
+### 6.1 Benchmarks against the lender's own pricing (`benchmarks.py`, `results/benchmarks.json`, `results/benchmarks_cost.csv`)
+
+Paired bootstrap (500 resamples of the 162,236 test loans, seed 0). For each score, the cost cutoff is chosen on valid only and applied unchanged to test, as in section 6. Run `python benchmarks.py` after `python run_all.py`.
+
+| Score | Test AUC | 95% interval |
+| --- | ---: | --- |
+| Boosting model (calibrated) | 0.6764 | (0.6729, 0.6799) |
+| Lender's interest rate alone | 0.6812 | (0.6782, 0.6852) |
+| FICO alone | 0.6034 | (0.5997, 0.6070) |
+
+| AUC difference | Point | 95% interval | Excludes zero |
+| --- | ---: | --- | --- |
+| Boosting - lender rate | -0.0048 | (-0.0079, -0.0016) | yes |
+| Boosting - FICO alone | 0.0730 | (0.0696, 0.0766) | yes |
+
+Profit per dollar of principal applied for (test):
+
+| m | L | Approve-all | Boosting | Lender rate | FICO alone |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.05 | 0.5 | -0.0286 | 0.0055 | 0.0065 | 0.002 |
+| 0.05 | 0.6 | -0.0429 | 0.0041 | 0.0049 | 0.0013 |
+| 0.05 | 0.7 | -0.0571 | 0.0031 | 0.0035 | 0.0008 |
+| 0.05 | 0.8 | -0.0714 | 0.0025 | 0.0021 | 0.0004 |
+| 0.1 | 0.5 | 0.0143 | 0.0282 | 0.0283 | 0.0208 |
+| 0.1 | 0.6 | -0.0 | 0.0227 | 0.0241 | 0.0147 |
+| 0.1 | 0.7 | -0.0143 | 0.0187 | 0.0201 | 0.0109 |
+| 0.1 | 0.8 | -0.0286 | 0.0158 | 0.0174 | 0.0077 |
+| 0.15 | 0.5 | 0.0571 | 0.0623 | 0.0624 | 0.0571 |
+| 0.15 | 0.6 | 0.0429 | 0.0532 | 0.0535 | 0.0438 |
+| 0.15 | 0.7 | 0.0286 | 0.0455 | 0.0461 | 0.0349 |
+| 0.15 | 0.8 | 0.0143 | 0.0393 | 0.0411 | 0.0276 |
+
+- The lender's interest rate alone ranks better than the boosting model (difference -0.0048, interval excluding zero). Its cutoff earns more than the model in 11 of 12 cells, and the two are within 0.0005 in 5 cells. The model earns more than the FICO cutoff in 12 of 12 cells.
+- The lender's rate carries the lender's own underwriting, which uses information beyond these 21 application fields, so it is an incumbent benchmark and not a like-for-like competitor. The boosting model with the lender's rate and sub-grade added reaches test AUC 0.697 (section 3); no interval was computed for that comparison.
+- No interval is computed for the profit differences. Cutoffs for all policies come from the same valid slice and the same assumed margin and loss given default.
 
 ## 7. Fairness check on UCI data (`results/fairness_uci_groups.csv`, `fairness_uci_pairs.csv`)
 

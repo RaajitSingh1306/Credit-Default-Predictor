@@ -136,7 +136,7 @@ Lending Club has no sex or age field, so the main model cannot be audited this w
 | single - married | -0.032 (-0.051, -0.010) | +0.001 (-0.020, 0.022) | +0.012 (-0.005, 0.031) |
 
 - **Reading:** no false-positive-rate interval excludes zero, but their half-widths are about 0.025, so gaps of 2-3 points are not ruled out. Flag-rate gaps for sex and 50+ follow default-rate gaps. Under-30 is flagged 3.8 points more than 30-39 with no detectable default gap; I did not trace which feature drives this. There are 15 intervals, so about one excluding zero by chance is expected. Single and married are flagged at the same rate although their default rates differ by 3 points. The "other" marital group (75 rows) is too small to read.
-- A first version of this analysis used max-minus-min gaps whose bootstrap intervals were invalid; that file is deleted and `fairness_uci_pairs.csv` replaces it.
+- A first version of this analysis used max-minus-min gaps whose bootstrap intervals were invalid; that file is deleted, `fairness_uci_pairs.csv` replaces it, and `results/logs/fairness.py.log` still prints the invalid intervals.
 
 ## 8. Serving
 
@@ -230,4 +230,5 @@ requirements.txt          pinned versions
 ## 12. License and disclaimer
 
 MIT. Educational portfolio project; not a credit-scoring system. The Lending Club and UCI datasets belong to their publishers; check their terms before redistributing any data.
+
 

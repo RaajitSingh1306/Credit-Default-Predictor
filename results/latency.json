@@ -1,9 +1,9 @@
 {
   "what": "in-process app.score: HGB predict_proba + Platt + 21-row occlusion batch; no HTTP",
   "n": 200,
-  "p50_ms": 17.84,
-  "p95_ms": 21.5,
-  "max_ms": 28.87,
+  "p50_ms": 16.13,
+  "p95_ms": 22.02,
+  "max_ms": 49.25,
   "python": "3.15.2",
   "platform": "Windows-11-10.0.26300-SP0",
   "samples": {

@@ -23,24 +23,10 @@ def run(name, feats):
     for a in ["sex", "age_band", "marr"]:
         for g, s in x.groupby(a):
             rows.append({"model": name, "attr": a, "group": g, "n": len(s), "default_rate": round(s[T].mean(), 3), "mean_pred": round(s["p"].mean(), 3), "flag_rate": round(s["flag"].mean(), 3), "fpr": round(s.loc[s[T] == 0, "flag"].mean(), 3), "auc": round(roc_auc_score(s[T], s["p"]), 3)})
-    rng = np.random.default_rng(0)
-    gaps = []
-    for a in ["sex", "age_band", "marr"]:
-        fl, fp = [], []
-        for _ in range(200):
-            b = x.sample(len(x), replace=True, random_state=int(rng.integers(1e9)))
-            g1 = b.groupby(a)["flag"].mean()
-            g2 = b[b[T] == 0].groupby(a)["flag"].mean()
-            fl.append(g1.max() - g1.min()); fp.append(g2.max() - g2.min())
-        g1 = x.groupby(a)["flag"].mean(); g2 = x[x[T] == 0].groupby(a)["flag"].mean()
-        gaps.append({"model": name, "attr": a, "flag_gap": round(g1.max() - g1.min(), 3), "flag_gap_ci": [round(np.percentile(fl, 2.5), 3), round(np.percentile(fl, 97.5), 3)], "fpr_gap": round(g2.max() - g2.min(), 3), "fpr_gap_ci": [round(np.percentile(fp, 2.5), 3), round(np.percentile(fp, 97.5), 3)]})
-    return rows, gaps
+    return rows
 
-r1, g1 = run("without_protected", base)
-r2, g2 = run("with_protected", base + PROT)
+r1 = run("without_protected", base)
+r2 = run("with_protected", base + PROT)
 t = pd.DataFrame(r1 + r2)
 t.to_csv("results/fairness_uci_groups.csv", index=False)
 print(t.to_string(index=False))
-with open("results/fairness_uci_gaps.json", "w", newline="", encoding="utf-8") as f:
-    json.dump(g1 + g2, f, indent=2)
-print(json.dumps(g1 + g2, indent=1))

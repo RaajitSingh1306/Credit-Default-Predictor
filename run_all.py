@@ -20,9 +20,6 @@ for s in STEPS:
 if os.path.exists("data/UCI_Credit_Card.csv"):
     for s in FAIR:
         run(s)
-    # fairness.py also writes a max-minus-min bootstrap file whose intervals are invalid; the pairs table replaces it
-    if os.path.exists("results/fairness_uci_gaps.json"):
-        os.remove("results/fairness_uci_gaps.json")
 else:
     print("skipped fairness: data/UCI_Credit_Card.csv not found")
 

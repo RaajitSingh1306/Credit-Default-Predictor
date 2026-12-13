@@ -266,11 +266,19 @@ streamlit_app.py          Streamlit front end
 results/                  all outputs; results/pre_drop/ holds outputs before dropping initial_list_status
 data/                     cohort.parquet, preds.parquet, UCI CSV (git-ignored)
 models/credit_pd.joblib   served model artifact
-archive_loan_approval_audit/   earlier synthetic-data loan-approval audit
+archive_loan_approval_audit/   earlier synthetic-data loan-approval audit (summarised below)
 requirements.txt          pinned versions
 ```
 
-## 12. License and disclaimer
+## 12. Archived Synthetic Loan-Approval Audit (`archive_loan_approval_audit/`)
+
+Before building the Lending Club out-of-time PD pipeline, an earlier audit evaluated `taweilo/loan-approval-classification-data` (`loan_data(best).csv`, 45,000 synthetic rows; 44,990 clean rows after dropping age > 100 and experience > 60, winsorizing income at the 99th percentile `$271,269`, dropping `person_emp_exp` due to 0.952 age correlation, and encoding 18 features across an 80/20 stratified split of 35,992 train / 8,998 test rows at a 22.2% status-1 rate):
+
+- **Label-direction caveat:** `loan_status = 1` is documented as approved, yet `previous_loan_defaults_on_file = Yes` has 0 of 22,855 rows with status 1 (an approval policy rule), whereas higher `loan_int_rate` (12.86% vs 10.48%), higher `loan_percent_income` ($r = 0.385$), renting (32.4% vs 7.5% for owners), and lower median income (`$50,629` vs `$72,926`) point toward default risk.
+- **Model comparison & single-rule baseline:** Full unconstrained tree test AUC 0.852 (acc 0.894, F1 0.765); depth-4 tree AUC 0.943 (acc 0.909, F1 0.775); unweighted 100-tree Random Forest AUC 0.975 (precision 0.896, recall 0.777, F1 0.832); balanced Random Forest (`class_weight=balanced`, scikit-learn 1.9.0) AUC 0.976 (precision 0.820, recall 0.861, F1 0.840). However, the deterministic rule `previous_loan_defaults_on_file == No` alone achieves **AUC 0.827**.
+- **Feature ablation & row-order drift:** Dropping `previous_loan_defaults_on_file` lowers balanced-forest AUC to 0.929; dropping `loan_int_rate` gives 0.954; dropping both leaves **0.868** (driven by `loan_percent_income`, `person_income`, and `person_home_ownership_RENT`, which also lead mean absolute TreeSHAP after prior default and interest rate). Contiguous 7,500-row blocks exhibit non-random class-mix drift (6.7% status-1 in block 5 vs 38.6% in block 6, >30 SE from overall rate); shuffling removes the ordered fold-5 AUC jump. Reproduce from `archive_loan_approval_audit/` via `python run_all_loan_approval_audit.py "loan_data(best).csv"`.
+
+## 13. License and disclaimer
 
 MIT. Educational portfolio project; not a credit-scoring system. The Lending Club and UCI datasets belong to their publishers; check their terms before redistributing any data.
 

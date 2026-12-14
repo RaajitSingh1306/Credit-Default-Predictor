@@ -80,7 +80,7 @@ Headline case (`m = 0.10`, `L = 0.60`): validation cutoff `0.140`, test approve 
 | 0.05 | 0.7 | 0.070 | 0.154 | 0.043 | 0.0034 | -0.0571 |
 | 0.05 | 0.8 | 0.069 | 0.149 | 0.041 | 0.0027 | -0.0714 |
 | 0.10 | 0.5 | 0.161 | 0.629 | 0.099 | 0.0279 | 0.0143 |
-| 0.10 | 0.6 | 0.140 | 0.525 | 0.088 | 0.0223 | -0.0000 |
+| 0.10 | 0.6 | 0.140 | 0.525 | 0.088 | 0.0223 | 0.0000 |
 | 0.10 | 0.7 | 0.125 | 0.449 | 0.079 | 0.0185 | -0.0143 |
 | 0.10 | 0.8 | 0.106 | 0.342 | 0.067 | 0.0156 | -0.0286 |
 | 0.15 | 0.5 | 0.228 | 0.854 | 0.124 | 0.0620 | 0.0571 |
@@ -108,7 +108,7 @@ Headline case (`m = 0.10`, `L = 0.60`): validation cutoff `0.140`, test approve 
 | 0.05 | 0.7 | -0.0571 | 0.0034 | 0.0035 | 0.0008 |
 | 0.05 | 0.8 | -0.0714 | 0.0027 | 0.0021 | 0.0004 |
 | 0.10 | 0.5 | 0.0143 | 0.0279 | 0.0283 | 0.0208 |
-| 0.10 | 0.6 | -0.0000 | 0.0223 | 0.0241 | 0.0147 |
+| 0.10 | 0.6 | 0.0000 | 0.0223 | 0.0241 | 0.0147 |
 | 0.10 | 0.7 | -0.0143 | 0.0185 | 0.0201 | 0.0109 |
 | 0.10 | 0.8 | -0.0286 | 0.0156 | 0.0174 | 0.0077 |
 | 0.15 | 0.5 | 0.0571 | 0.0620 | 0.0624 | 0.0571 |
@@ -118,7 +118,7 @@ Headline case (`m = 0.10`, `L = 0.60`): validation cutoff `0.140`, test approve 
 
 ## 7. Fairness check on UCI data (`results/fairness_uci_groups.csv`, `fairness_uci_pairs.csv`)
 
-Stratified 60/20/20 split on UCI Credit Card Clients (`test n = 6,000`): test AUC `0.7676` without protected attributes vs `0.7683` with them.
+Stratified 60/20/20 split on UCI Credit Card Clients (`test n = 6,000`): overall test AUC `0.7676` without protected attributes vs `0.7683` with them (recorded in `results/logs/fairness.py.log`; per-subgroup metrics below).
 
 | Attribute | Group | n | Default rate | Mean predicted | Flag rate | FPR | AUC |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -146,6 +146,12 @@ Stratified 60/20/20 split on UCI Credit Card Clients (`test n = 6,000`): test AU
 - **Monotonicity diagnostic (`check_missing.py`):** For the typical applicant profile, sweeping `mths_since_last_delinq` gives `None -> 0.1506`, `96m -> 0.1506`, `24m -> 0.1506`, `6m -> 0.1516` (`monotonic_ok = True`); sweeping `mths_since_last_record` gives `None -> 0.1506`, `100m -> 0.1506`, `6m -> 0.1506` (`monotonic_ok = True`).
 - **In-process latency (`results/latency.json`):** `n = 200` calls on `Windows-11-10.0.26300-SP0` (Python `3.15.2`): p50 `17.64` ms, p95 `19.24` ms, max `22.14` ms.
 
+### API Endpoints (`app.py`)
+
+- `GET /` — health check (`{"status": "Credit PD API is running"}`).
+- `GET /schema` — returns valid categorical values (excluding `Missing`), default cutoff, cost assumptions, and package versions.
+- `POST /score?cutoff=...` — validates 20 application fields via Pydantic, returns calibrated `pd`, `decision` (`approve`/`decline`), `cutoff`, and top 5 single-feature occlusion `top_drivers`.
+
 ## 9. Claim Table
 
 | Claim | Evidence file | Caveat |
@@ -157,25 +163,64 @@ Stratified 60/20/20 split on UCI Credit Card Clients (`test n = 6,000`): test AU
 | Served model has zero PD inversion on missing vs prior delinquency/public record | `results/missing_field_check.json`, `tests/test_api.py` | Drivers reported by `/score` are single-feature occlusion, not TreeSHAP adverse-action notices |
 | UCI fairness check: 0.7676 AUC without protected cols vs 0.7683 with them | `results/fairness_uci_groups.csv`, `results/fairness_uci_pairs.csv` | Separate Taiwan credit-card dataset and random split; does not transfer to Lending Club |
 
-## 10. Reproduce & Verify
+## 10. Project Structure
+
+```text
+Credit-Default-Predictor/
+├── .github/workflows/ci.yml   # Offline check & pytest CI
+├── models/credit_pd.joblib    # Trained monotonic HGB + Platt calibrator
+├── results/                   # Saved JSON/CSV metrics, logs, & pre-drop runs
+├── tests/test_api.py          # 5 offline FastAPI TestClient & monotonicity tests
+├── app.py                     # FastAPI scoring service (/, /schema, /score)
+├── streamlit_app.py           # Streamlit UI client (uses API_URL env var)
+├── build_cohort.py            # Cohort filtering & time-based split
+├── features.py                # 21 features + delinquency/record recency
+├── scorecard.py / gbm.py      # WoE logistic scorecard & monotonic HGB
+├── calib.py / psi.py / cost.py / benchmarks.py / fairness.py
+├── train_final.py / check_missing.py / bench_latency.py
+├── run_all.py                 # End-to-end runner & --check verifier
+├── make_readme.py             # Generates README.md from results/
+├── fresh_clone_test.sh        # Clean-clone verification script
+├── requirements.txt           # Python dependencies
+├── LICENSE                    # MIT License
+└── README.md                  # Generated project documentation
+```
+
+## 11. Limitations
+
+- **Accepted Loans Only**: Trained on funded 36-month Lending Club loans (2012–2015) without reject inference for declined applications.
+- **Occlusion vs. SHAP**: `/score` `top_drivers` use single-feature occlusion against a reference profile, not TreeSHAP or regulatory adverse-action notices.
+- **Lender Rate Benchmark & Static Assumptions**: Lender `int_rate` alone achieves higher AUC (`0.6812`) and wins 11/12 cost-grid cells under flat margin/LGD assumptions; UCI fairness metrics do not transfer to Lending Club.
+
+## 12. Reproduce & Verify
 
 ```bash
+git clone https://github.com/RaajitSingh1306/Credit-Default-Predictor.git
+cd Credit-Default-Predictor
 python -m venv .venv
 # Linux / macOS: source .venv/bin/activate | Windows: .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements.txt pytest
 
-# Fast offline check on a fresh clone (no raw CSV required):
+# Fast offline check on a fresh clone (runs in CI & fresh_clone_test.sh; 5 tests in tests/test_api.py):
 python run_all.py --check
-pytest -q
+python -m pytest -q
 
 # Full rebuild (requires accepted_2007_to_2018Q4.csv in repo root; optional data/UCI_Credit_Card.csv):
 python run_all.py
+```
 
-# Run API and UI:
-python -m uvicorn app:app
+Run the FastAPI backend and Streamlit UI in two terminals (override `API_URL` if the API is not on `http://127.0.0.1:8000`):
+
+```bash
+# Terminal 1 — FastAPI scoring service
+python -m uvicorn app:app --host 127.0.0.1 --port 8000
+```
+
+```bash
+# Terminal 2 — Streamlit UI (defaults to API_URL=http://127.0.0.1:8000)
 python -m streamlit run streamlit_app.py
 ```
 
-## 11. License
+## 13. License
 
-MIT (`LICENSE`). Educational portfolio project; not a consumer credit-scoring or adverse-action decision system.
+[MIT License](LICENSE). Educational portfolio project; not a consumer credit-scoring or adverse-action decision system.

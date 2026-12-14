@@ -49,8 +49,12 @@ def build_readme() -> str:
 
     f_wo = fg[fg["model"] == "without_protected"]
     f_wi = fg[fg["model"] == "with_protected"]
+    # Overall test AUCs recorded in results/logs/fairness.py.log (fairness_uci_groups.csv stores per-subgroup AUCs)
     uci_auc_wo = 0.7676
     uci_auc_wi = 0.7683
+
+    def fmt4_nz(val: float) -> str:
+        return f"{(0.0 if abs(float(val)) < 5e-5 else float(val)):.4f}"
 
     lines = []
     add = lines.append
@@ -227,7 +231,7 @@ def build_readme() -> str:
                 f"{r.approve_rate_test:.3f}",
                 f"{r.bad_rate_approved:.3f}",
                 f"{r['profit_per_$_applied_model']:.4f}",
-                f"{r['profit_per_$_applied_all']:.4f}",
+                fmt4_nz(r["profit_per_$_applied_all"]),
             ]
             for _, r in cost.iterrows()
         ],
@@ -255,7 +259,7 @@ def build_readme() -> str:
             [
                 f"{r.m:.2f}",
                 f"{r.L:.1f}",
-                f"{r.approve_all:.4f}",
+                fmt4_nz(r.approve_all),
                 f"{r.gbm_profit:.4f}",
                 f"{r.lender_int_rate_profit:.4f}",
                 f"{r.fico_alone_profit:.4f}",
@@ -265,7 +269,11 @@ def build_readme() -> str:
     )
     add("## 7. Fairness check on UCI data (`results/fairness_uci_groups.csv`, `fairness_uci_pairs.csv`)")
     add("")
-    add(f"Stratified 60/20/20 split on UCI Credit Card Clients (`test n = 6,000`): test AUC `{uci_auc_wo:.4f}` without protected attributes vs `{uci_auc_wi:.4f}` with them.")
+    add(
+        f"Stratified 60/20/20 split on UCI Credit Card Clients (`test n = 6,000`): overall test AUC `{uci_auc_wo:.4f}` "
+        f"without protected attributes vs `{uci_auc_wi:.4f}` with them (recorded in `results/logs/fairness.py.log`; "
+        f"per-subgroup metrics below)."
+    )
     add("")
     table(
         ["Attribute", "Group", "n", "Default rate", "Mean predicted", "Flag rate", "FPR", "AUC"],
@@ -303,6 +311,12 @@ def build_readme() -> str:
         f"p50 `{lat['p50_ms']:.2f}` ms, p95 `{lat['p95_ms']:.2f}` ms, max `{lat['max_ms']:.2f}` ms."
     )
     add("")
+    add("### API Endpoints (`app.py`)")
+    add("")
+    add("- `GET /` — health check (`{\"status\": \"Credit PD API is running\"}`).")
+    add("- `GET /schema` — returns valid categorical values (excluding `Missing`), default cutoff, cost assumptions, and package versions.")
+    add("- `POST /score?cutoff=...` — validates 20 application fields via Pydantic, returns calibrated `pd`, `decision` (`approve`/`decline`), `cutoff`, and top 5 single-feature occlusion `top_drivers`.")
+    add("")
     add("## 9. Claim Table")
     add("")
     table(
@@ -316,28 +330,67 @@ def build_readme() -> str:
             [f"UCI fairness check: {uci_auc_wo:.4f} AUC without protected cols vs {uci_auc_wi:.4f} with them", "`results/fairness_uci_groups.csv`, `results/fairness_uci_pairs.csv`", "Separate Taiwan credit-card dataset and random split; does not transfer to Lending Club"],
         ],
     )
-    add("## 10. Reproduce & Verify")
+    add("## 10. Project Structure")
+    add("")
+    add("```text")
+    add("Credit-Default-Predictor/")
+    add("├── .github/workflows/ci.yml   # Offline check & pytest CI")
+    add("├── models/credit_pd.joblib    # Trained monotonic HGB + Platt calibrator")
+    add("├── results/                   # Saved JSON/CSV metrics, logs, & pre-drop runs")
+    add("├── tests/test_api.py          # 5 offline FastAPI TestClient & monotonicity tests")
+    add("├── app.py                     # FastAPI scoring service (/, /schema, /score)")
+    add("├── streamlit_app.py           # Streamlit UI client (uses API_URL env var)")
+    add("├── build_cohort.py            # Cohort filtering & time-based split")
+    add("├── features.py                # 21 features + delinquency/record recency")
+    add("├── scorecard.py / gbm.py      # WoE logistic scorecard & monotonic HGB")
+    add("├── calib.py / psi.py / cost.py / benchmarks.py / fairness.py")
+    add("├── train_final.py / check_missing.py / bench_latency.py")
+    add("├── run_all.py                 # End-to-end runner & --check verifier")
+    add("├── make_readme.py             # Generates README.md from results/")
+    add("├── fresh_clone_test.sh        # Clean-clone verification script")
+    add("├── requirements.txt           # Python dependencies")
+    add("├── LICENSE                    # MIT License")
+    add("└── README.md                  # Generated project documentation")
+    add("```")
+    add("")
+    add("## 11. Limitations")
+    add("")
+    add("- **Accepted Loans Only**: Trained on funded 36-month Lending Club loans (2012–2015) without reject inference for declined applications.")
+    add("- **Occlusion vs. SHAP**: `/score` `top_drivers` use single-feature occlusion against a reference profile, not TreeSHAP or regulatory adverse-action notices.")
+    add("- **Lender Rate Benchmark & Static Assumptions**: Lender `int_rate` alone achieves higher AUC (`0.6812`) and wins 11/12 cost-grid cells under flat margin/LGD assumptions; UCI fairness metrics do not transfer to Lending Club.")
+    add("")
+    add("## 12. Reproduce & Verify")
     add("")
     add("```bash")
+    add("git clone https://github.com/RaajitSingh1306/Credit-Default-Predictor.git")
+    add("cd Credit-Default-Predictor")
     add("python -m venv .venv")
     add("# Linux / macOS: source .venv/bin/activate | Windows: .\\.venv\\Scripts\\Activate.ps1")
-    add("pip install -r requirements.txt")
+    add("pip install -r requirements.txt pytest")
     add("")
-    add("# Fast offline check on a fresh clone (no raw CSV required):")
+    add("# Fast offline check on a fresh clone (runs in CI & fresh_clone_test.sh; 5 tests in tests/test_api.py):")
     add("python run_all.py --check")
-    add("pytest -q")
+    add("python -m pytest -q")
     add("")
     add("# Full rebuild (requires accepted_2007_to_2018Q4.csv in repo root; optional data/UCI_Credit_Card.csv):")
     add("python run_all.py")
+    add("```")
     add("")
-    add("# Run API and UI:")
-    add("python -m uvicorn app:app")
+    add("Run the FastAPI backend and Streamlit UI in two terminals (override `API_URL` if the API is not on `http://127.0.0.1:8000`):")
+    add("")
+    add("```bash")
+    add("# Terminal 1 — FastAPI scoring service")
+    add("python -m uvicorn app:app --host 127.0.0.1 --port 8000")
+    add("```")
+    add("")
+    add("```bash")
+    add("# Terminal 2 — Streamlit UI (defaults to API_URL=http://127.0.0.1:8000)")
     add("python -m streamlit run streamlit_app.py")
     add("```")
     add("")
-    add("## 11. License")
+    add("## 13. License")
     add("")
-    add("MIT (`LICENSE`). Educational portfolio project; not a consumer credit-scoring or adverse-action decision system.")
+    add("[MIT License](LICENSE). Educational portfolio project; not a consumer credit-scoring or adverse-action decision system.")
     add("")
     return "\n".join(lines)
 

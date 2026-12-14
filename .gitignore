@@ -2,10 +2,14 @@
 *.zip
 __pycache__/
 .ipynb_checkpoints/
-*.pyc
+*.py[cod]
 venv/
 .venv/
 .env
+.pytest_cache/
+.DS_Store
+Thumbs.db
 
 accepted_2007_to_2018Q4*
 data/
+results/logs/

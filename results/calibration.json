@@ -1,21 +1,21 @@
 {
   "actual_test_bad_rate": 0.1471,
   "raw": {
-    "mean_pred": 0.1326,
-    "brier": 0.1195,
-    "ece": 0.0147,
-    "auc": 0.6764
+    "mean_pred": 0.1336,
+    "brier": 0.1196,
+    "ece": 0.0135,
+    "auc": 0.6748
   },
   "platt": {
-    "mean_pred": 0.1463,
-    "brier": 0.11924,
-    "ece": 0.0033,
-    "auc": 0.6764
+    "mean_pred": 0.1465,
+    "brier": 0.11939,
+    "ece": 0.0043,
+    "auc": 0.6748
   },
   "isotonic": {
-    "mean_pred": 0.1462,
-    "brier": 0.11926,
-    "ece": 0.0027,
-    "auc": 0.6762
+    "mean_pred": 0.1464,
+    "brier": 0.11942,
+    "ece": 0.0029,
+    "auc": 0.6744
   }
 }

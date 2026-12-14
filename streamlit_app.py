@@ -1,6 +1,6 @@
-import requests, streamlit as st
+import os, requests, streamlit as st
 
-API = "http://127.0.0.1:8000"
+API = os.environ.get("API_URL", "http://127.0.0.1:8000").rstrip("/")
 st.set_page_config(page_title="Credit PD scorer", layout="centered")
 st.title("Credit PD scorer")
 st.caption("Research demo: Lending Club 36-month loans, 2012-2015 issues. Not a lending decision tool.")

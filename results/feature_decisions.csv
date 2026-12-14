@@ -8,8 +8,8 @@ issue_d,split only,not a feature
 grade,benchmark only,lender underwriting output
 sub_grade,benchmark only,lender underwriting output
 int_rate,benchmark only,lender underwriting output
-mths_since_last_record,"keep, missing bin","85% null, null likely means none"
-mths_since_last_delinq,"keep, missing bin","53% null, null likely means none"
+mths_since_last_record,transform,"85% null -> record_recency = 1/(1+mths), 0 if null (monotonic +1)"
+mths_since_last_delinq,transform,"53% null -> delinq_recency = 1/(1+mths), 0 if null (monotonic +1)"
 emp_length,"keep, missing bin",5% null
 mort_acc,"keep, missing bin",2% null
 revol_util,"keep, missing bin",0.06% null

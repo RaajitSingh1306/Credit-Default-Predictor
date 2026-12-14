@@ -5,39 +5,87 @@
     "sklearn": "1.9.1"
   },
   "gbm_no_grade": {
-    "best_iter_on_valid": 550,
+    "best_iter_on_valid": 600,
+    "monotonic_cst": {
+      "loan_amnt": 0,
+      "annual_inc": 0,
+      "dti": 1,
+      "delinq_2yrs": 1,
+      "fico_range_low": -1,
+      "inq_last_6mths": 1,
+      "delinq_recency": 1,
+      "record_recency": 1,
+      "open_acc": 0,
+      "pub_rec": 1,
+      "revol_bal": 0,
+      "revol_util": 0,
+      "total_acc": 0,
+      "mort_acc": 0,
+      "pub_rec_bankruptcies": 1,
+      "cr_hist_months": 0,
+      "loan_to_inc": 1,
+      "emp_length_c": 0,
+      "home_ownership_c": 0,
+      "verification_status_c": 0,
+      "purpose_c": 0
+    },
     "train": {
-      "auc": 0.7009,
-      "gini": 0.4017,
-      "ks": 0.2915
+      "auc": 0.6975,
+      "gini": 0.3949,
+      "ks": 0.286
     },
     "valid": {
-      "auc": 0.67,
-      "gini": 0.3401,
-      "ks": 0.2485
+      "auc": 0.6692,
+      "gini": 0.3384,
+      "ks": 0.2471
     },
     "test": {
-      "auc": 0.6764,
-      "gini": 0.3528,
-      "ks": 0.2537
+      "auc": 0.6748,
+      "gini": 0.3497,
+      "ks": 0.2513
     }
   },
   "gbm_with_rate_and_subgrade": {
-    "best_iter_on_valid": 550,
+    "best_iter_on_valid": 425,
+    "monotonic_cst": {
+      "loan_amnt": 0,
+      "annual_inc": 0,
+      "dti": 1,
+      "delinq_2yrs": 1,
+      "fico_range_low": -1,
+      "inq_last_6mths": 1,
+      "delinq_recency": 1,
+      "record_recency": 1,
+      "open_acc": 0,
+      "pub_rec": 1,
+      "revol_bal": 0,
+      "revol_util": 0,
+      "total_acc": 0,
+      "mort_acc": 0,
+      "pub_rec_bankruptcies": 1,
+      "cr_hist_months": 0,
+      "loan_to_inc": 1,
+      "emp_length_c": 0,
+      "home_ownership_c": 0,
+      "verification_status_c": 0,
+      "purpose_c": 0,
+      "int_rate": 0,
+      "sub_grade_c": 0
+    },
     "train": {
-      "auc": 0.7143,
-      "gini": 0.4286,
-      "ks": 0.31
+      "auc": 0.7045,
+      "gini": 0.409,
+      "ks": 0.2962
     },
     "valid": {
-      "auc": 0.6908,
-      "gini": 0.3816,
-      "ks": 0.2788
+      "auc": 0.6902,
+      "gini": 0.3805,
+      "ks": 0.2771
     },
     "test": {
-      "auc": 0.697,
-      "gini": 0.394,
-      "ks": 0.288
+      "auc": 0.6969,
+      "gini": 0.3938,
+      "ks": 0.2887
     }
   }
 }

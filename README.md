@@ -107,7 +107,7 @@ Headline case (`m = 0.10`, `L = 0.60`): validation cutoff `0.140`, test approve 
 
 ### 6.2 Expected Credit Loss: `ECL = PD x LGD x EAD` (`ecl_model.py`, `results/ecl_summary.csv`)
 
-Computed portfolio ECL on the out-of-time test book (`162,236` loans, total EAD `$2,079,832,925`) using Platt-calibrated PD, `loan_amnt` as EAD, and the assumed LGD grid `{0.5, 0.6, 0.7, 0.8}` (LGD is assumed, not modelled).
+Computed portfolio ECL on the out-of-time test book (`162,236` loans, total EAD `$2,079,832,925`) using Platt-calibrated PD, `loan_amnt` as EAD, and the assumed LGD grid `{0.5, 0.6, 0.7, 0.8}`. LGD is assumed, not estimated; Lending Club recovery data would be needed. Because the same constant LGD multiplies both ECL and realized loss, the `0.9822` ratio is a single EAD-weighted PD calibration ratio (`sum(PD * EAD) / sum(y * EAD)`) that cancels LGD and says nothing about LGD accuracy.
 
 | Assumed LGD | Total EAD ($) | Portfolio ECL ($) | ECL Rate | Realized Loss ($) | ECL / Realized |
 | --- | --- | --- | --- | --- | --- |

@@ -55,6 +55,23 @@ Every number below is generated directly from files in `results/` by `make_readm
 
 AUC by split (train / valid / test): scorecard 0.6513 / 0.6518 / 0.6562; monotonic boosting 0.6975 / 0.6692 / 0.6748.
 
+### 3.1 WoE Scorecard Points (`scorecard_points.py`, `results/scorecard_points_table.csv`)
+
+Converted the WoE logistic scorecard into standard credit points (**Base = 600** at 50:1 good:bad odds, **PDO = 20** points to double the odds; higher score = lower default risk). Test score range: `487.2` to `601.5` (median `543.9`), preserving test AUC `0.6562` and KS `0.2239`.
+
+| Score decile | Loans | Defaults | Observed bad rate | Mean PD |
+| --- | --- | --- | --- | --- |
+| (487.199, 524.0] | 16,360 | 4,586 | 0.2803 | 0.2604 |
+| (524.0, 530.6] | 16,354 | 3,590 | 0.2195 | 0.1976 |
+| (530.6, 535.4] | 16,103 | 3,092 | 0.1920 | 0.1689 |
+| (535.4, 539.7] | 16,144 | 2,799 | 0.1734 | 0.1481 |
+| (539.7, 543.9] | 16,214 | 2,425 | 0.1496 | 0.1306 |
+| (543.9, 548.3] | 16,361 | 2,173 | 0.1328 | 0.1147 |
+| (548.3, 553.1] | 16,095 | 1,788 | 0.1111 | 0.0996 |
+| (553.1, 559.2] | 16,219 | 1,538 | 0.0948 | 0.0842 |
+| (559.2, 568.4] | 16,216 | 1,224 | 0.0755 | 0.0665 |
+| (568.4, 601.5] | 16,170 | 648 | 0.0401 | 0.0431 |
+
 ## 4. Calibration (`results/calibration.json`, `calibration_table.csv`)
 
 | Test set | Mean predicted | Brier | ECE | AUC |
@@ -87,6 +104,17 @@ Headline case (`m = 0.10`, `L = 0.60`): validation cutoff `0.140`, test approve 
 | 0.15 | 0.6 | 0.181 | 0.712 | 0.107 | 0.0529 | 0.0429 |
 | 0.15 | 0.7 | 0.167 | 0.653 | 0.101 | 0.0455 | 0.0286 |
 | 0.15 | 0.8 | 0.156 | 0.606 | 0.096 | 0.0388 | 0.0143 |
+
+### 6.2 Expected Credit Loss: `ECL = PD x LGD x EAD` (`ecl_model.py`, `results/ecl_summary.csv`)
+
+Computed portfolio ECL on the out-of-time test book (`162,236` loans, total EAD `$2,079,832,925`) using Platt-calibrated PD, `loan_amnt` as EAD, and the assumed LGD grid `{0.5, 0.6, 0.7, 0.8}` (LGD is assumed, not modelled).
+
+| Assumed LGD | Total EAD ($) | Portfolio ECL ($) | ECL Rate | Realized Loss ($) | ECL / Realized |
+| --- | --- | --- | --- | --- | --- |
+| 0.5 | $2,079,832,925 | $145,927,900 | 7.016% | $148,567,512 | 0.9822 |
+| 0.6 | $2,079,832,925 | $175,113,480 | 8.420% | $178,281,015 | 0.9822 |
+| 0.7 | $2,079,832,925 | $204,299,060 | 9.823% | $207,994,518 | 0.9822 |
+| 0.8 | $2,079,832,925 | $233,484,640 | 11.226% | $237,708,020 | 0.9822 |
 
 ### 6.1 Benchmarks against the lender's own pricing (`benchmarks.py`, `results/benchmarks.json`, `results/benchmarks_cost.csv`)
 

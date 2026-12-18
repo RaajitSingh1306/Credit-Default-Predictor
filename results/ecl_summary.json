@@ -1,0 +1,90 @@
+{
+  "formula": "ECL = PD (Platt-calibrated) * LGD (assumed grid) * EAD (loan_amnt)",
+  "test_loans": 162236,
+  "total_ead": 2079832925.0,
+  "lgd_grid": [
+    {
+      "lgd_assumed": 0.5,
+      "total_ead": 2079832925.0,
+      "expected_credit_loss": 145927899.69,
+      "ecl_rate_pct": 7.016,
+      "realized_loss": 148567512.5,
+      "realized_loss_rate_pct": 7.143,
+      "ecl_to_realized_ratio": 0.9822
+    },
+    {
+      "lgd_assumed": 0.6,
+      "total_ead": 2079832925.0,
+      "expected_credit_loss": 175113479.63,
+      "ecl_rate_pct": 8.42,
+      "realized_loss": 178281015.0,
+      "realized_loss_rate_pct": 8.572,
+      "ecl_to_realized_ratio": 0.9822
+    },
+    {
+      "lgd_assumed": 0.7,
+      "total_ead": 2079832925.0,
+      "expected_credit_loss": 204299059.57,
+      "ecl_rate_pct": 9.823,
+      "realized_loss": 207994517.5,
+      "realized_loss_rate_pct": 10.001,
+      "ecl_to_realized_ratio": 0.9822
+    },
+    {
+      "lgd_assumed": 0.8,
+      "total_ead": 2079832925.0,
+      "expected_credit_loss": 233484639.5,
+      "ecl_rate_pct": 11.226,
+      "realized_loss": 237708020.0,
+      "realized_loss_rate_pct": 11.429,
+      "ecl_to_realized_ratio": 0.9822
+    }
+  ],
+  "pd_bands_lgd60": [
+    {
+      "pd_band": "Q1 (Lowest PD)",
+      "loans": 32448,
+      "ead": 488497250.0,
+      "mean_pd": 0.0541,
+      "observed_default_rate": 0.05,
+      "ecl_lgd60": 15742238.91,
+      "realized_loss_lgd60": 14656935.0
+    },
+    {
+      "pd_band": "Q2",
+      "loans": 32447,
+      "ead": 431633450.0,
+      "mean_pd": 0.0983,
+      "observed_default_rate": 0.0962,
+      "ecl_lgd60": 25373847.72,
+      "realized_loss_lgd60": 25261695.0
+    },
+    {
+      "pd_band": "Q3",
+      "loans": 32447,
+      "ead": 400035075.0,
+      "mean_pd": 0.1351,
+      "observed_default_rate": 0.1396,
+      "ecl_lgd60": 32376186.15,
+      "realized_loss_lgd60": 34174950.0
+    },
+    {
+      "pd_band": "Q4",
+      "loans": 32447,
+      "ead": 381454825.0,
+      "mean_pd": 0.179,
+      "observed_default_rate": 0.1842,
+      "ecl_lgd60": 40925364.82,
+      "realized_loss_lgd60": 42766005.0
+    },
+    {
+      "pd_band": "Q5 (Highest PD)",
+      "loans": 32447,
+      "ead": 378212325.0,
+      "mean_pd": 0.2658,
+      "observed_default_rate": 0.2654,
+      "ecl_lgd60": 60695842.03,
+      "realized_loss_lgd60": 61421430.0
+    }
+  ]
+}

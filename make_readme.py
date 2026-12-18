@@ -30,6 +30,8 @@ def build_readme() -> str:
     bm = jl("benchmarks.json")
     mf = jl("missing_field_check.json")
     lat = jl("latency.json")
+    sc_pts = jl("scorecard_points_summary.json")
+    ecl = jl("ecl_summary.json")
 
     vt = pd.read_csv(RD / "vintage_table.csv").set_index("q")
     iv = pd.read_csv(RD / "iv_table.csv")
@@ -191,6 +193,22 @@ def build_readme() -> str:
         f"monotonic boosting {g_ng['train']['auc']:.4f} / {g_ng['valid']['auc']:.4f} / {g_ng['test']['auc']:.4f}."
     )
     add("")
+    add("### 3.1 WoE Scorecard Points (`scorecard_points.py`, `results/scorecard_points_table.csv`)")
+    add("")
+    add(
+        f"Converted the WoE logistic scorecard into standard credit points (**Base = {sc_pts['scaling']['base_score']:.0f}** at "
+        f"{sc_pts['scaling']['base_odds_good_to_bad']:.0f}:1 good:bad odds, **PDO = {sc_pts['scaling']['pdo']:.0f}** points to double the odds; "
+        f"higher score = lower default risk). Test score range: `{sc_pts['test_metrics']['score_min']:.1f}` to `{sc_pts['test_metrics']['score_max']:.1f}` "
+        f"(median `{sc_pts['test_metrics']['score_median']:.1f}`), preserving test AUC `{sc_pts['test_metrics']['auc']:.4f}` and KS `{sc_pts['test_metrics']['ks']:.4f}`."
+    )
+    add("")
+    table(
+        ["Score decile", "Loans", "Defaults", "Observed bad rate", "Mean PD"],
+        [
+            [r["score_band"], f"{r['loans']:,}", f"{r['defaults']:,}", f"{r['bad_rate']:.4f}", f"{r['mean_pd']:.4f}"]
+            for r in sc_pts["test_deciles"]
+        ],
+    )
     add("## 4. Calibration (`results/calibration.json`, `calibration_table.csv`)")
     add("")
     table(
@@ -234,6 +252,27 @@ def build_readme() -> str:
                 fmt4_nz(r["profit_per_$_applied_all"]),
             ]
             for _, r in cost.iterrows()
+        ],
+    )
+    add("### 6.2 Expected Credit Loss: `ECL = PD x LGD x EAD` (`ecl_model.py`, `results/ecl_summary.csv`)")
+    add("")
+    add(
+        f"Computed portfolio ECL on the out-of-time test book (`{ecl['test_loans']:,}` loans, total EAD `${ecl['total_ead']:,.0f}`) "
+        "using Platt-calibrated PD, `loan_amnt` as EAD, and the assumed LGD grid `{0.5, 0.6, 0.7, 0.8}` (LGD is assumed, not modelled)."
+    )
+    add("")
+    table(
+        ["Assumed LGD", "Total EAD ($)", "Portfolio ECL ($)", "ECL Rate", "Realized Loss ($)", "ECL / Realized"],
+        [
+            [
+                f"{r['lgd_assumed']:.1f}",
+                f"${r['total_ead']:,.0f}",
+                f"${r['expected_credit_loss']:,.0f}",
+                f"{r['ecl_rate_pct']:.3f}%",
+                f"${r['realized_loss']:,.0f}",
+                f"{r['ecl_to_realized_ratio']:.4f}",
+            ]
+            for r in ecl["lgd_grid"]
         ],
     )
     add("### 6.1 Benchmarks against the lender's own pricing (`benchmarks.py`, `results/benchmarks.json`, `results/benchmarks_cost.csv`)")

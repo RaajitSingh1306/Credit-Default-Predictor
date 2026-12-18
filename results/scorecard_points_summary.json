@@ -1,0 +1,92 @@
+{
+  "scaling": {
+    "base_score": 600.0,
+    "pdo": 20.0,
+    "base_odds_good_to_bad": 50.0,
+    "factor": 28.8539,
+    "offset": 487.1229,
+    "base_points_intercept": 541.38,
+    "n_features": 21
+  },
+  "test_metrics": {
+    "rows": 162236,
+    "auc": 0.6562,
+    "gini": 0.3123,
+    "ks": 0.2239,
+    "score_min": 487.2,
+    "score_median": 543.9,
+    "score_max": 601.5
+  },
+  "test_deciles": [
+    {
+      "score_band": "(487.199, 524.0]",
+      "loans": 16360,
+      "defaults": 4586,
+      "bad_rate": 0.2803,
+      "mean_pd": 0.2604
+    },
+    {
+      "score_band": "(524.0, 530.6]",
+      "loans": 16354,
+      "defaults": 3590,
+      "bad_rate": 0.2195,
+      "mean_pd": 0.1976
+    },
+    {
+      "score_band": "(530.6, 535.4]",
+      "loans": 16103,
+      "defaults": 3092,
+      "bad_rate": 0.192,
+      "mean_pd": 0.1689
+    },
+    {
+      "score_band": "(535.4, 539.7]",
+      "loans": 16144,
+      "defaults": 2799,
+      "bad_rate": 0.1734,
+      "mean_pd": 0.1481
+    },
+    {
+      "score_band": "(539.7, 543.9]",
+      "loans": 16214,
+      "defaults": 2425,
+      "bad_rate": 0.1496,
+      "mean_pd": 0.1306
+    },
+    {
+      "score_band": "(543.9, 548.3]",
+      "loans": 16361,
+      "defaults": 2173,
+      "bad_rate": 0.1328,
+      "mean_pd": 0.1147
+    },
+    {
+      "score_band": "(548.3, 553.1]",
+      "loans": 16095,
+      "defaults": 1788,
+      "bad_rate": 0.1111,
+      "mean_pd": 0.0996
+    },
+    {
+      "score_band": "(553.1, 559.2]",
+      "loans": 16219,
+      "defaults": 1538,
+      "bad_rate": 0.0948,
+      "mean_pd": 0.0842
+    },
+    {
+      "score_band": "(559.2, 568.4]",
+      "loans": 16216,
+      "defaults": 1224,
+      "bad_rate": 0.0755,
+      "mean_pd": 0.0665
+    },
+    {
+      "score_band": "(568.4, 601.5]",
+      "loans": 16170,
+      "defaults": 648,
+      "bad_rate": 0.0401,
+      "mean_pd": 0.0431
+    }
+  ]
+}

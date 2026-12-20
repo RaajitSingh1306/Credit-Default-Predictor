@@ -3,7 +3,7 @@ import numpy as np, pandas as pd, sklearn
 from scipy.stats import ks_2samp
 from sklearn.metrics import roc_auc_score
 
-SRC = "accepted_2007_to_2018Q4.csv"
+SRC = "data/accepted_2007_to_2018Q4.csv" if os.path.exists("data/accepted_2007_to_2018Q4.csv") else "accepted_2007_to_2018Q4.csv"
 F = ["loan_amnt","installment","emp_length","home_ownership","annual_inc","verification_status","purpose","addr_state","dti","delinq_2yrs","earliest_cr_line","fico_range_low","fico_range_high","inq_last_6mths","mths_since_last_delinq","mths_since_last_record","open_acc","pub_rec","revol_bal","revol_util","total_acc","initial_list_status","application_type","mort_acc","pub_rec_bankruptcies"]
 B = ["grade", "sub_grade", "int_rate"]
 SPLITS = {"train": ("2012-01-01", "2014-12-31"), "valid": ("2015-01-01", "2015-06-30"), "test": ("2015-07-01", "2015-12-31")}

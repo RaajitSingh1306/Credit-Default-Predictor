@@ -7,6 +7,15 @@
 Writes results/benchmarks.json and results/benchmarks_cost.csv.  Run after calib.py.
 """
 import json
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+os.chdir(ROOT)
+
 import numpy as np, pandas as pd
 from sklearn.metrics import roc_auc_score
 from features import load

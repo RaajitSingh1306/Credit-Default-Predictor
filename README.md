@@ -116,7 +116,7 @@ Computed portfolio ECL on the out-of-time test book (`162,236` loans, total EAD 
 | 0.7 | $2,079,832,925 | $204,299,060 | 9.823% | $207,994,518 | 0.9822 |
 | 0.8 | $2,079,832,925 | $233,484,640 | 11.226% | $237,708,020 | 0.9822 |
 
-### 6.1 Benchmarks against the lender's own pricing (`benchmarks.py`, `results/benchmarks.json`, `results/benchmarks_cost.csv`)
+### 6.1 Benchmarks against the lender's own pricing (`tests/benchmarks.py`, `results/benchmarks.json`, `results/benchmarks_cost.csv`)
 
 | Score | Test AUC | 95% interval |
 | --- | --- | --- |
@@ -171,7 +171,7 @@ Stratified 60/20/20 split on UCI Credit Card Clients (`test n = 6,000`): overall
 ## 8. Serving & Monotonicity Check (`app.py`, `streamlit_app.py`, `results/missing_field_check.json`, `results/latency.json`)
 
 - `app.py` (FastAPI) loads `models/credit_pd.joblib` (monotonic HGB model, Platt calibrator, category maps, reference profile, cutoff), enforces Pydantic input bounds (`fico_range_low` 300-850, `dti >= 0`, `loan_amnt > 0`, `annual_inc > 0`, `cutoff` 0-1), and maps unseen categories cleanly to `Missing` (or trained mode fallback when a field had zero nulls in train) rather than `NaN`.
-- **Monotonicity diagnostic (`check_missing.py`):** For the typical applicant profile, sweeping `mths_since_last_delinq` gives `None -> 0.1506`, `96m -> 0.1506`, `24m -> 0.1506`, `6m -> 0.1516` (`monotonic_ok = True`); sweeping `mths_since_last_record` gives `None -> 0.1506`, `100m -> 0.1506`, `6m -> 0.1506` (`monotonic_ok = True`).
+- **Monotonicity diagnostic (`tests/check_missing.py`):** For the typical applicant profile, sweeping `mths_since_last_delinq` gives `None -> 0.1506`, `96m -> 0.1506`, `24m -> 0.1506`, `6m -> 0.1516` (`monotonic_ok = True`); sweeping `mths_since_last_record` gives `None -> 0.1506`, `100m -> 0.1506`, `6m -> 0.1506` (`monotonic_ok = True`).
 - **In-process latency (`results/latency.json`):** `n = 200` calls on `Windows-11-10.0.26300-SP0` (Python `3.15.2`): p50 `17.64` ms, p95 `19.24` ms, max `22.14` ms.
 
 ### API Endpoints (`app.py`)
@@ -198,17 +198,16 @@ Credit-Default-Predictor/
 ├── .github/workflows/ci.yml   # Offline check & pytest CI
 ├── models/credit_pd.joblib    # Trained monotonic HGB + Platt calibrator
 ├── results/                   # Saved JSON/CSV metrics, logs, & pre-drop runs
-├── tests/test_api.py          # 5 offline FastAPI TestClient & monotonicity tests
+├── tests/                     # Offline API tests, benchmarks, fairness, PSI, & verification
 ├── app.py                     # FastAPI scoring service (/, /schema, /score)
 ├── streamlit_app.py           # Streamlit UI client (uses API_URL env var)
 ├── build_cohort.py            # Cohort filtering & time-based split
 ├── features.py                # 21 features + delinquency/record recency
 ├── scorecard.py / gbm.py      # WoE logistic scorecard & monotonic HGB
-├── calib.py / psi.py / cost.py / benchmarks.py / fairness.py
-├── train_final.py / check_missing.py / bench_latency.py
+├── calib.py / cost.py / scorecard_points.py / ecl_model.py
+├── train_final.py             # Fits & saves served pipeline
 ├── run_all.py                 # End-to-end runner & --check verifier
 ├── make_readme.py             # Generates README.md from results/
-├── fresh_clone_test.sh        # Clean-clone verification script
 ├── requirements.txt           # Python dependencies
 ├── LICENSE                    # MIT License
 └── README.md                  # Generated project documentation
@@ -229,11 +228,11 @@ python -m venv .venv
 # Linux / macOS: source .venv/bin/activate | Windows: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt pytest
 
-# Fast offline check on a fresh clone (runs in CI & fresh_clone_test.sh; 5 tests in tests/test_api.py):
+# Fast offline check on a fresh clone (runs in CI & tests/fresh_clone_test.sh; 5 tests in tests/test_api.py):
 python run_all.py --check
 python -m pytest -q
 
-# Full rebuild (requires accepted_2007_to_2018Q4.csv in repo root; optional data/UCI_Credit_Card.csv):
+# Full rebuild (requires data/accepted_2007_to_2018Q4.csv; optional data/UCI_Credit_Card.csv):
 python run_all.py
 ```
 

@@ -277,7 +277,7 @@ def build_readme() -> str:
             for r in ecl["lgd_grid"]
         ],
     )
-    add("### 6.1 Benchmarks against the lender's own pricing (`benchmarks.py`, `results/benchmarks.json`, `results/benchmarks_cost.csv`)")
+    add("### 6.1 Benchmarks against the lender's own pricing (`tests/benchmarks.py`, `results/benchmarks.json`, `results/benchmarks_cost.csv`)")
     add("")
     table(
         ["Score", "Test AUC", "95% interval"],
@@ -341,7 +341,7 @@ def build_readme() -> str:
         "and maps unseen categories cleanly to `Missing` (or trained mode fallback when a field had zero nulls in train) rather than `NaN`."
     )
     add(
-        f"- **Monotonicity diagnostic (`check_missing.py`):** For the typical applicant profile, sweeping `mths_since_last_delinq` gives "
+        f"- **Monotonicity diagnostic (`tests/check_missing.py`):** For the typical applicant profile, sweeping `mths_since_last_delinq` gives "
         f"`None -> {sw_d['None']:.4f}`, `96m -> {sw_d['96']:.4f}`, `24m -> {sw_d['24']:.4f}`, `6m -> {sw_d['6']:.4f}` "
         f"(`monotonic_ok = {mf['monotonic_ok']['mths_since_last_delinq']}`); sweeping `mths_since_last_record` gives "
         f"`None -> {sw_r['None']:.4f}`, `100m -> {sw_r['100']:.4f}`, `6m -> {sw_r['6']:.4f}` "
@@ -378,17 +378,16 @@ def build_readme() -> str:
     add("├── .github/workflows/ci.yml   # Offline check & pytest CI")
     add("├── models/credit_pd.joblib    # Trained monotonic HGB + Platt calibrator")
     add("├── results/                   # Saved JSON/CSV metrics, logs, & pre-drop runs")
-    add("├── tests/test_api.py          # 5 offline FastAPI TestClient & monotonicity tests")
+    add("├── tests/                     # Offline API tests, benchmarks, fairness, PSI, & verification")
     add("├── app.py                     # FastAPI scoring service (/, /schema, /score)")
     add("├── streamlit_app.py           # Streamlit UI client (uses API_URL env var)")
     add("├── build_cohort.py            # Cohort filtering & time-based split")
     add("├── features.py                # 21 features + delinquency/record recency")
     add("├── scorecard.py / gbm.py      # WoE logistic scorecard & monotonic HGB")
-    add("├── calib.py / psi.py / cost.py / benchmarks.py / fairness.py")
-    add("├── train_final.py / check_missing.py / bench_latency.py")
+    add("├── calib.py / cost.py / scorecard_points.py / ecl_model.py")
+    add("├── train_final.py             # Fits & saves served pipeline")
     add("├── run_all.py                 # End-to-end runner & --check verifier")
     add("├── make_readme.py             # Generates README.md from results/")
-    add("├── fresh_clone_test.sh        # Clean-clone verification script")
     add("├── requirements.txt           # Python dependencies")
     add("├── LICENSE                    # MIT License")
     add("└── README.md                  # Generated project documentation")
@@ -409,11 +408,11 @@ def build_readme() -> str:
     add("# Linux / macOS: source .venv/bin/activate | Windows: .\\.venv\\Scripts\\Activate.ps1")
     add("pip install -r requirements.txt pytest")
     add("")
-    add("# Fast offline check on a fresh clone (runs in CI & fresh_clone_test.sh; 5 tests in tests/test_api.py):")
+    add("# Fast offline check on a fresh clone (runs in CI & tests/fresh_clone_test.sh; 5 tests in tests/test_api.py):")
     add("python run_all.py --check")
     add("python -m pytest -q")
     add("")
-    add("# Full rebuild (requires accepted_2007_to_2018Q4.csv in repo root; optional data/UCI_Credit_Card.csv):")
+    add("# Full rebuild (requires data/accepted_2007_to_2018Q4.csv; optional data/UCI_Credit_Card.csv):")
     add("python run_all.py")
     add("```")
     add("")

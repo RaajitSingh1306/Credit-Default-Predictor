@@ -1,6 +1,12 @@
 """bench_latency.py - in-process latency of app.score (no HTTP). Run from project root.
 Writes results/latency.json. Quote that file, not a guess."""
-import json, os, platform, time, warnings
+import json, os, platform, sys, time, warnings
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+os.chdir(ROOT)
 warnings.filterwarnings("ignore")
 import app as A
 

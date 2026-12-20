@@ -22,20 +22,20 @@ STEPS = [
     "scorecard.py",
     "gbm.py",
     "calib.py",
-    "psi.py",
+    "tests/psi.py",
     "cost.py",
-    "benchmarks.py",
+    "tests/benchmarks.py",
     "train_final.py",
-    "check_missing.py",
-    "bench_latency.py",
+    "tests/check_missing.py",
+    "tests/bench_latency.py",
 ]
-FAIR = ["fairness.py", "fairness_pairs.py"]
+FAIR = ["tests/fairness.py", "tests/fairness_pairs.py"]
 
 
 def run_step(script: str):
     os.makedirs("results/logs", exist_ok=True)
     t = time.time()
-    log = f"results/logs/{script}.log"
+    log = f"results/logs/{Path(script).name}.log"
     with open(log, "w", encoding="utf-8") as lg:
         r = subprocess.run([sys.executable, script], stdout=lg, stderr=subprocess.STDOUT)
     print("%-20s %-7s %5.0fs" % (script, "ok" if r.returncode == 0 else "FAILED", time.time() - t), flush=True)

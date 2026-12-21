@@ -1,8 +1,16 @@
 """ecl_model.py - Expected Credit Loss (ECL = PD x LGD x EAD) across the existing LGD grid."""
 import json
+import sys
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 import numpy as np
 import pandas as pd
-from features import load
+
+from src.features import ROOT, load  # noqa: E402
 
 LGD_GRID = (0.5, 0.6, 0.7, 0.8)  # Matches existing LGD grid in cost.py (assumptions, not modelled)
 
@@ -10,7 +18,7 @@ LGD_GRID = (0.5, 0.6, 0.7, 0.8)  # Matches existing LGD grid in cost.py (assumpt
 def main():
     d = load()
     te = d[d["split"] == "test"].copy()
-    p = pd.read_parquet("data/preds.parquet")
+    p = pd.read_parquet(ROOT / "data/preds.parquet")
     pt = p[p["split"] == "test"].copy()
     assert len(te) == len(pt) and (te["bad"].values == pt["bad"].values).all()
 
@@ -35,7 +43,7 @@ def main():
             }
         )
     grid_df = pd.DataFrame(grid_rows)
-    grid_df.to_csv("results/ecl_summary.csv", index=False)
+    grid_df.to_csv(ROOT / "results/ecl_summary.csv", index=False)
 
     # Risk-band breakdown at reference LGD=0.60
     ref_lgd = 0.6
@@ -65,7 +73,7 @@ def main():
         "lgd_grid": grid_rows,
         "pd_bands_lgd60": band_rows,
     }
-    with open("results/ecl_summary.json", "w", encoding="utf-8", newline="") as f:
+    with open(ROOT / "results/ecl_summary.json", "w", encoding="utf-8", newline="") as f:
         json.dump(out, f, indent=2)
     print(grid_df.to_string(index=False))
 

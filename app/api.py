@@ -6,7 +6,7 @@ import joblib, numpy as np, pandas as pd
 from fastapi import FastAPI, Query
 from pydantic import BaseModel, Field
 
-ART = joblib.load(Path(__file__).parent / "models" / "credit_pd.joblib")
+ART = joblib.load(Path(__file__).resolve().parents[1] / "models" / "credit_pd.joblib")
 MODEL, PLATT = ART["model"], ART["platt"]
 FEATS, NUM, CAT = ART["feats"], ART["num"], ART["cat"]
 MAPS, REF, CUTOFF = ART["cat_maps"], ART["ref"], ART["cutoff"]

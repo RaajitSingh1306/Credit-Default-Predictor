@@ -1,5 +1,9 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
 
 NUM = [
     "loan_amnt",
@@ -54,7 +58,7 @@ def monotonic_for(feats):
 
 
 def load():
-    d = pd.read_parquet("data/cohort.parquet")
+    d = pd.read_parquet(ROOT / "data/cohort.parquet")
     cr = pd.to_datetime(d["earliest_cr_line"], format="%b-%Y", errors="coerce")
     d["cr_hist_months"] = (d["issue_d"] - cr).dt.days / 30.44
     d["loan_to_inc"] = d["loan_amnt"] / d["annual_inc"].replace(0, np.nan)

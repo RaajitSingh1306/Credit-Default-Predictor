@@ -1,17 +1,18 @@
-import os, sys
+import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-os.chdir(ROOT)
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 
 import pandas as pd, numpy as np, json
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import roc_auc_score
 
-d = pd.read_csv("data/UCI_Credit_Card.csv")
+from src.features import ROOT  # noqa: E402
+
+d = pd.read_csv(ROOT / "data/UCI_Credit_Card.csv")
 T = "default.payment.next.month"
 d["sex"] = d["SEX"].map({1: "male", 2: "female"})
 d["marr"] = d["MARRIAGE"].map({1: "married", 2: "single", 3: "other", 0: "other"})
@@ -36,5 +37,5 @@ def run(name, feats):
 r1 = run("without_protected", base)
 r2 = run("with_protected", base + PROT)
 t = pd.DataFrame(r1 + r2)
-t.to_csv("results/fairness_uci_groups.csv", index=False)
+t.to_csv(ROOT / "results/fairness_uci_groups.csv", index=False)
 print(t.to_string(index=False))

@@ -8,7 +8,7 @@ st.caption("Research demo: Lending Club 36-month loans, 2012-2015 issues. Not a 
 try:
     sch = requests.get(API + "/schema", timeout=5).json()
 except Exception:
-    st.error("API not reachable. In another terminal run: python -m uvicorn app:app")
+    st.error("API not reachable. In another terminal run: python -m uvicorn app.api:app")
     st.stop()
 cats = sch["categories"]
 NP = "(not provided)"

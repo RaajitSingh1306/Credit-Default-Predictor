@@ -18,18 +18,18 @@ ROOT = Path(__file__).resolve().parent
 os.chdir(ROOT)
 
 STEPS = [
-    "build_cohort.py",
-    "scorecard.py",
-    "gbm.py",
-    "calib.py",
-    "tests/psi.py",
-    "cost.py",
-    "tests/benchmarks.py",
-    "train_final.py",
-    "tests/check_missing.py",
-    "tests/bench_latency.py",
+    "src/01_build_cohort.py",
+    "src/02_scorecard.py",
+    "src/04_gbm.py",
+    "src/05_calib.py",
+    "analysis/psi.py",
+    "src/06_cost.py",
+    "analysis/benchmarks.py",
+    "src/08_train_final.py",
+    "analysis/check_missing.py",
+    "analysis/bench_latency.py",
 ]
-FAIR = ["tests/fairness.py", "tests/fairness_pairs.py"]
+FAIR = ["analysis/fairness.py", "analysis/fairness_pairs.py"]
 
 
 def run_step(script: str):
@@ -105,4 +105,8 @@ if __name__ == "__main__":
         else:
             print("skipped fairness: data/UCI_Credit_Card.csv not found")
         run_step("make_readme.py")
-    sys.exit(1 if run_checks() else 0)
+    bad = run_checks()
+    if not offline_check:
+        print("results files changed vs HEAD (empty means byte-identical):")
+        print(subprocess.run(["git", "status", "--short", "results"], capture_output=True, text=True).stdout)
+    sys.exit(1 if bad else 0)

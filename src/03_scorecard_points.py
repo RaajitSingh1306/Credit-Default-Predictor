@@ -1,10 +1,19 @@
 """scorecard_points.py - Convert the WoE logistic scorecard into standard points (Base=600, PDO=20)."""
 import json
+import sys
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 import numpy as np
 import pandas as pd
 from scipy.stats import ks_2samp
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
+
+from src.features import ROOT  # noqa: E402
 
 BASE_SCORE = 600.0
 PDO = 20.0
@@ -40,7 +49,7 @@ def bin_label(spec, k, num):
 
 
 def main():
-    d = pd.read_parquet("data/cohort.parquet")
+    d = pd.read_parquet(ROOT / "data/cohort.parquet")
     cr = pd.to_datetime(d["earliest_cr_line"], format="%b-%Y", errors="coerce")
     d["cr_hist_months"] = (d["issue_d"] - cr).dt.days / 30.44
     d["loan_to_inc"] = d["loan_amnt"] / d["annual_inc"].replace(0, np.nan)
@@ -99,7 +108,7 @@ def main():
                 }
             )
     pt_df = pd.DataFrame(pt_rows)
-    pt_df.to_csv("results/scorecard_points_table.csv", index=False)
+    pt_df.to_csv(ROOT / "results/scorecard_points_table.csv", index=False)
 
     # Score test cohort
     te = d[d["split"] == "test"].copy()
@@ -146,7 +155,7 @@ def main():
         },
         "test_deciles": dec_rows,
     }
-    with open("results/scorecard_points_summary.json", "w", encoding="utf-8", newline="") as f:
+    with open(ROOT / "results/scorecard_points_summary.json", "w", encoding="utf-8", newline="") as f:
         json.dump(summary, f, indent=2)
     print(f"Scorecard points (Base={BASE_SCORE}, PDO={PDO}): test AUC={summary['test_metrics']['auc']} KS={summary['test_metrics']['ks']} range=[{summary['test_metrics']['score_min']}, {summary['test_metrics']['score_max']}]")
 

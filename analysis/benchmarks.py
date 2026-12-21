@@ -7,23 +7,21 @@
 Writes results/benchmarks.json and results/benchmarks_cost.csv.  Run after calib.py.
 """
 import json
-import os
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-os.chdir(ROOT)
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 
 import numpy as np, pandas as pd
 from sklearn.metrics import roc_auc_score
-from features import load
+from src.features import ROOT, load  # noqa: E402
 
 B, SEED = 500, 0
 d = load()
 va, te = d[d["split"] == "valid"], d[d["split"] == "test"]
-p = pd.read_parquet("data/preds.parquet")
+p = pd.read_parquet(ROOT / "data/preds.parquet")
 pv, pt = p[p["split"] == "valid"], p[p["split"] == "test"]
 assert len(pv) == len(va) and len(pt) == len(te)
 assert (pv["bad"].values == va["bad"].values).all() and (pt["bad"].values == te["bad"].values).all()
@@ -69,9 +67,9 @@ for m in [0.05, 0.10, 0.15]:
             r[k + "_profit"] = round(float(v[app].sum() / at.sum()), 4)
         rows.append(r)
 t = pd.DataFrame(rows)
-t.to_csv("results/benchmarks_cost.csv", index=False)
+t.to_csv(ROOT / "results/benchmarks_cost.csv", index=False)
 out["cost_grid_wins"] = {k: int((t[k + "_profit"] > t["gbm_profit"]).sum()) for k in ["lender_int_rate", "fico_alone"]}
-with open("results/benchmarks.json", "w", encoding="utf-8") as f:
+with open(ROOT / "results/benchmarks.json", "w", encoding="utf-8") as f:
     json.dump(out, f, indent=2)
 print(json.dumps(out, indent=2))
 print(t.to_string(index=False))

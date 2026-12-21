@@ -1,13 +1,20 @@
 import json, sys, joblib
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 import numpy as np, pandas as pd, sklearn
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
-from features import CAT, CATS, FEATS, NUM, load, monotonic_for
+
+from src.features import CAT, CATS, FEATS, NUM, ROOT, load, monotonic_for  # noqa: E402
 
 d = load()
 tr, va, te = (d[d["split"] == s] for s in ["train", "valid", "test"])
-iters = json.load(open("results/gbm.json", encoding="utf-8"))["gbm_no_grade"]["best_iter_on_valid"]
+iters = json.load(open(ROOT / "results/gbm.json", encoding="utf-8"))["gbm_no_grade"]["best_iter_on_valid"]
 mask = [f in CATS for f in FEATS]
 mono = [0 if f in CATS else m for f, m in zip(FEATS, monotonic_for(FEATS))]
 m = HistGradientBoostingClassifier(
@@ -32,7 +39,7 @@ platt = LogisticRegression(C=1e6).fit(logit(m.predict_proba(va[FEATS])[:, 1]), v
 cat_maps = {c: {v: i for i, v in enumerate(sorted(tr[c].astype("object").fillna("Missing").unique()))} for c in CAT}
 ref = {f: (np.nan if tr[f].isna().mean() > 0.5 else float(tr[f].median())) for f in NUM}
 ref.update({c + "_c": int(tr[c + "_c"].mode().iloc[0]) for c in CAT})
-cost = pd.read_csv("results/cost_threshold.csv")
+cost = pd.read_csv(ROOT / "results/cost_threshold.csv")
 row = cost[np.isclose(cost["m"], 0.10) & np.isclose(cost["L"], 0.60)].iloc[0]
 art = {
     "model": m,
@@ -52,9 +59,9 @@ art = {
         "numpy": np.__version__,
     },
 }
-joblib.dump(art, "models/credit_pd.joblib")
+joblib.dump(art, ROOT / "models/credit_pd.joblib")
 
-a2 = joblib.load("models/credit_pd.joblib")
+a2 = joblib.load(ROOT / "models/credit_pd.joblib")
 raw = a2["model"].predict_proba(te[FEATS])[:, 1]
 pt = a2["platt"].predict_proba(logit(raw))[:, 1]
 print("reloaded test AUC", round(roc_auc_score(te["bad"], pt), 4))

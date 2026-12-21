@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import app as credit_app  # noqa: E402
+from app import api as credit_app  # noqa: E402
 
 client = TestClient(credit_app.app)
 

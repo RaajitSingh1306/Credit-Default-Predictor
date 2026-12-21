@@ -1,9 +1,16 @@
 import json, sys
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 import numpy as np, pandas as pd, sklearn
 from scipy.stats import ks_2samp
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import roc_auc_score
-from features import CATS, FEATS, load, monotonic_for
+
+from src.features import CATS, FEATS, ROOT, load, monotonic_for  # noqa: E402
 
 d = load()
 tr_sub = d.loc[d["split"] == "train", "sub_grade"].astype("object").fillna("Missing")
@@ -51,5 +58,5 @@ def run(name, feats, cats):
 out = {"env": {"python": sys.version.split()[0], "pandas": pd.__version__, "sklearn": sklearn.__version__}}
 out["gbm_no_grade"] = run("gbm_no_grade", FEATS, CATS)
 out["gbm_with_rate_and_subgrade"] = run("gbm_with_rate", FEATS + ["int_rate", "sub_grade_c"], CATS + ["sub_grade_c"])
-with open("results/gbm.json", "w", newline="", encoding="utf-8") as f:
+with open(ROOT / "results/gbm.json", "w", newline="", encoding="utf-8") as f:
     json.dump(out, f, indent=2)

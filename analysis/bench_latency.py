@@ -1,14 +1,15 @@
 """bench_latency.py - in-process latency of app.score (no HTTP). Run from project root.
 Writes results/latency.json. Quote that file, not a guess."""
-import json, os, platform, sys, time, warnings
+import json, platform, sys, time, warnings
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-os.chdir(ROOT)
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 warnings.filterwarnings("ignore")
-import app as A
+
+from app import api as A  # noqa: E402
+from src.features import ROOT  # noqa: E402
 
 BODY = dict(loan_amnt=12000, annual_inc=55000, fico_range_low=690, dti=18.0, delinq_2yrs=0,
             inq_last_6mths=1, mths_since_last_delinq=None, mths_since_last_record=None,
@@ -35,6 +36,6 @@ samples = {"typical": run(),
 out = {"what": "in-process app.score: HGB predict_proba + Platt + 21-row occlusion batch; no HTTP",
        "n": 200, "p50_ms": round(ts[100], 2), "p95_ms": round(ts[189], 2), "max_ms": round(ts[-1], 2),
        "python": platform.python_version(), "platform": platform.platform(), "samples": samples}
-with open(os.path.join("results", "latency.json"), "w", encoding="utf-8") as f:
+with open(ROOT / "results" / "latency.json", "w", encoding="utf-8") as f:
     json.dump(out, f, indent=2)
 print(json.dumps(out, indent=2))

@@ -1,17 +1,17 @@
-import importlib, json, os, sys
+import importlib, json, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-os.chdir(ROOT)
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 
 import pandas as pd
-import app as A
+from app import api as A  # noqa: E402
+from src.features import ROOT  # noqa: E402
 
 importlib.reload(A)
 
-d = pd.read_parquet("data/cohort.parquet")
+d = pd.read_parquet(ROOT / "data/cohort.parquet")
 tr = d[d["split"] == "train"]
 out = {"missing_vs_present_train": {}, "home_ownership_train": {}, "pd_sweep_typical_applicant": {}, "monotonic_ok": {}}
 for c in ["mths_since_last_delinq", "mths_since_last_record"]:
@@ -55,6 +55,6 @@ for c, vals in [("mths_since_last_delinq", [None, 6, 12, 24, 36, 60, 96]), ("mth
     out["monotonic_ok"][c] = bool(ok)
     assert ok, f"Non-monotonic PD sweep for {c}: {sweep}"
 
-with open("results/missing_field_check.json", "w", encoding="utf-8") as f:
+with open(ROOT / "results/missing_field_check.json", "w", encoding="utf-8") as f:
     json.dump(out, f, indent=2)
 print(json.dumps(out, indent=2))

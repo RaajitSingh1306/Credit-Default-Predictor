@@ -1,9 +1,18 @@
-import pandas as pd, numpy as np, json, sys, sklearn
+import sys
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+import pandas as pd, numpy as np, json, sklearn
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 from scipy.stats import ks_2samp
 
-d = pd.read_parquet("data/cohort.parquet")
+from src.features import ROOT  # noqa: E402
+
+d = pd.read_parquet(ROOT / "data/cohort.parquet")
 cr = pd.to_datetime(d["earliest_cr_line"], format="%b-%Y", errors="coerce")
 d["cr_hist_months"] = (d["issue_d"] - cr).dt.days / 30.44
 d["loan_to_inc"] = d["loan_amnt"] / d["annual_inc"].replace(0, np.nan)
@@ -42,7 +51,7 @@ for c in NUM + CAT:
     iv_rows.append((c, float(((bad - good) * w).sum()), nb))
 
 iv = pd.DataFrame(iv_rows, columns=["feature", "iv", "n_bins"]).sort_values("iv", ascending=False)
-iv.to_csv("results/iv_table.csv", index=False)
+iv.to_csv(ROOT / "results/iv_table.csv", index=False)
 print(iv.round(4).to_string(index=False))
 
 def woe_frame(x):
@@ -51,7 +60,7 @@ def woe_frame(x):
 Xtr = woe_frame(tr)
 m = LogisticRegression(C=1.0, max_iter=2000).fit(Xtr, tr["bad"])
 coef = pd.Series(m.coef_[0], index=Xtr.columns)
-coef.to_csv("results/scorecard_coefs.csv", header=["coef"])
+coef.to_csv(ROOT / "results/scorecard_coefs.csv", header=["coef"])
 print("negative coefs (WoE is bad/good so these are unexpected):", coef[coef < 0].round(3).to_dict())
 
 out = {"env": {"python": sys.version.split()[0], "pandas": pd.__version__, "sklearn": sklearn.__version__}}
@@ -61,7 +70,7 @@ for sp in ["train", "valid", "test"]:
     auc = roc_auc_score(x["bad"], p)
     ks = ks_2samp(p[x["bad"].values == 1], p[x["bad"].values == 0]).statistic
     out[sp] = {"auc": round(auc, 4), "gini": round(2 * auc - 1, 4), "ks": round(float(ks), 4)}
-with open("results/scorecard.json", "w", newline="", encoding="utf-8") as f:
+with open(ROOT / "results/scorecard.json", "w", newline="", encoding="utf-8") as f:
     json.dump(out, f, indent=2)
 print(json.dumps(out, indent=2))
 

@@ -1,13 +1,12 @@
-import os, sys
+import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-os.chdir(ROOT)
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 
 import pandas as pd, numpy as np, json
-from features import load, NUM, CAT
+from src.features import CAT, NUM, ROOT, load  # noqa: E402
 
 d = load()
 tr, va, te = (d[d["split"] == s] for s in ["train", "valid", "test"])
@@ -36,14 +35,14 @@ for c in CAT:
     a = f(tr)
     rows.append((c, psi(a, f(va)), psi(a, f(te))))
 t = pd.DataFrame(rows, columns=["feature", "psi_train_to_valid", "psi_train_to_test"]).sort_values("psi_train_to_test", ascending=False)
-t.round(4).to_csv("results/psi_features.csv", index=False)
+t.round(4).to_csv(ROOT / "results/psi_features.csv", index=False)
 print(t.round(4).to_string(index=False))
 
-p = pd.read_parquet("data/preds.parquet")
+p = pd.read_parquet(ROOT / "data/preds.parquet")
 pv, pt = p[p["split"] == "valid"]["p_raw"], p[p["split"] == "test"]["p_raw"]
 e = np.unique(np.quantile(pv, np.linspace(0, 1, 11))).astype(float)
 e[0], e[-1] = -np.inf, np.inf
 score = {"score_psi_valid_to_test": round(psi(dist_num(pv, e), dist_num(pt, e)), 4)}
-with open("results/psi_score.json", "w", newline="", encoding="utf-8") as f:
+with open(ROOT / "results/psi_score.json", "w", newline="", encoding="utf-8") as f:
     json.dump(score, f, indent=2)
 print(score)

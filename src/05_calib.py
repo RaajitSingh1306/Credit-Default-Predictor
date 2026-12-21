@@ -1,10 +1,17 @@
-import json
+import json, sys
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 import numpy as np, pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, roc_auc_score
-from features import CATS, FEATS, load, monotonic_for
+
+from src.features import CATS, FEATS, ROOT, load, monotonic_for  # noqa: E402
 
 d = load()
 tr, va, te = (d[d["split"] == s] for s in ["train", "valid", "test"])
@@ -12,7 +19,7 @@ mask = [f in CATS for f in FEATS]
 mono = [0 if f in CATS else m for f, m in zip(FEATS, monotonic_for(FEATS))]
 m = HistGradientBoostingClassifier(
     learning_rate=0.05,
-    max_iter=json.load(open("results/gbm.json", encoding="utf-8"))["gbm_no_grade"]["best_iter_on_valid"],
+    max_iter=json.load(open(ROOT / "results/gbm.json", encoding="utf-8"))["gbm_no_grade"]["best_iter_on_valid"],
     max_leaf_nodes=15,
     min_samples_leaf=500,
     l2_regularization=1.0,
@@ -58,8 +65,8 @@ for k, p in variants.items():
     g["variant"] = k
     g["bin"] = range(1, len(g) + 1)
     rows.append(g.rename(columns={"mp": "mean_pred", "by": "bad_rate"})[["variant", "bin", "n", "mean_pred", "bad_rate"]])
-pd.concat(rows).to_csv("results/calibration_table.csv", index=False)
-with open("results/calibration.json", "w", newline="", encoding="utf-8") as f:
+pd.concat(rows).to_csv(ROOT / "results/calibration_table.csv", index=False)
+with open(ROOT / "results/calibration.json", "w", newline="", encoding="utf-8") as f:
     json.dump(out, f, indent=2)
 pd.DataFrame(
     {
@@ -70,5 +77,5 @@ pd.DataFrame(
         "p_platt": np.r_[platt.predict_proba(logit(pv))[:, 1], variants["platt"]],
         "p_iso": np.r_[iso.predict(pv), variants["isotonic"]],
     }
-).to_parquet("data/preds.parquet", index=False)
+).to_parquet(ROOT / "data/preds.parquet", index=False)
 print(json.dumps(out, indent=2))

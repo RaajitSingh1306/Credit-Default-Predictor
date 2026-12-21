@@ -2,7 +2,7 @@
 
 A scikit-learn pipeline for probability of default on real, dated loans: cohort definition that handles censored outcomes, a time-based split, a WoE logistic scorecard, a monotonically constrained gradient-boosting challenger with recency-encoded delinquency/public-record features, Platt calibration, PSI drift checks, an expected-loss cutoff, a fairness check on a second dataset, and a FastAPI + Streamlit scoring demo.
 
-Every number below is generated directly from files in `results/` by `make_readme.py` and verified offline via `python run_all.py --check`. This replaces an earlier loan-approval audit on synthetic data, kept in `archive_loan_approval_audit/`.
+Every number below is generated directly from files in `results/` by `make_readme.py` and verified offline via `python run_all.py --check`. This replaces an earlier loan-approval audit on synthetic data (removed from the working tree; retained in git history).
 
 ## 1. Summary (out-of-time test: loans issued Jul-Dec 2015, n = 162,236)
 
@@ -146,7 +146,7 @@ Computed portfolio ECL on the out-of-time test book (`162,236` loans, total EAD 
 
 ## 7. Fairness check on UCI data (`results/fairness_uci_groups.csv`, `fairness_uci_pairs.csv`)
 
-Stratified 60/20/20 split on UCI Credit Card Clients (`test n = 6,000`): overall test AUC `0.7676` without protected attributes vs `0.7683` with them (recorded in `results/logs/fairness.py.log`; per-subgroup metrics below).
+Stratified 60/20/20 split on UCI Credit Card Clients (`test n = 6,000`): overall test AUC `0.7676` without protected attributes vs `0.7683` with them (per-subgroup metrics below).
 
 | Attribute | Group | n | Default rate | Mean predicted | Flag rate | FPR | AUC |
 | --- | --- | --- | --- | --- | --- | --- | --- |

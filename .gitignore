@@ -13,3 +13,4 @@ Thumbs.db
 accepted_2007_to_2018Q4*
 data/
 results/logs/
+results/*.log

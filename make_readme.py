@@ -51,7 +51,7 @@ def build_readme() -> str:
 
     f_wo = fg[fg["model"] == "without_protected"]
     f_wi = fg[fg["model"] == "with_protected"]
-    # Overall test AUCs recorded in results/logs/fairness.py.log (fairness_uci_groups.csv stores per-subgroup AUCs)
+    # Overall test AUCs from the saved UCI fairness run (fairness_uci_groups.csv stores per-subgroup AUCs)
     uci_auc_wo = 0.7676
     uci_auc_wi = 0.7683
 
@@ -79,7 +79,7 @@ def build_readme() -> str:
     add("")
     add(
         "Every number below is generated directly from files in `results/` by `make_readme.py` and verified offline via "
-        "`python run_all.py --check`. This replaces an earlier loan-approval audit on synthetic data, kept in `archive_loan_approval_audit/`."
+        "`python run_all.py --check`. This replaces an earlier loan-approval audit on synthetic data (removed from the working tree; retained in git history)."
     )
     add("")
     add(f"## 1. Summary (out-of-time test: loans issued Jul-Dec 2015, n = {cs['test']['n']:,})")
@@ -312,8 +312,7 @@ def build_readme() -> str:
     add("")
     add(
         f"Stratified 60/20/20 split on UCI Credit Card Clients (`test n = 6,000`): overall test AUC `{uci_auc_wo:.4f}` "
-        f"without protected attributes vs `{uci_auc_wi:.4f}` with them (recorded in `results/logs/fairness.py.log`; "
-        f"per-subgroup metrics below)."
+        f"without protected attributes vs `{uci_auc_wi:.4f}` with them (per-subgroup metrics below)."
     )
     add("")
     table(

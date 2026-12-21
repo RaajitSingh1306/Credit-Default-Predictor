@@ -20,10 +20,12 @@ os.chdir(ROOT)
 STEPS = [
     "src/01_build_cohort.py",
     "src/02_scorecard.py",
+    "src/03_scorecard_points.py",
     "src/04_gbm.py",
     "src/05_calib.py",
     "analysis/psi.py",
     "src/06_cost.py",
+    "src/07_ecl_model.py",
     "analysis/benchmarks.py",
     "src/08_train_final.py",
     "analysis/check_missing.py",
@@ -54,6 +56,8 @@ def run_checks() -> int:
     h = cost[np.isclose(cost["m"], 0.10) & np.isclose(cost["L"], 0.60)].iloc[0]
     mf = jl("results/missing_field_check.json")
     bm = jl("results/benchmarks.json")
+    sp_pts = jl("results/scorecard_points_summary.json")
+    ecl = jl("results/ecl_summary.json")
 
     checks = [
         ("train n", cs["train"]["n"], 306462, 0),
@@ -74,6 +78,8 @@ def run_checks() -> int:
         ("benchmark AUC diff vs FICO", bm["auc_diff"]["gbm_minus_fico_alone"]["point"], 0.0714, 5e-4),
         ("delinq recency monotonic", mf["monotonic_ok"]["mths_since_last_delinq"], True, 0),
         ("record recency monotonic", mf["monotonic_ok"]["mths_since_last_record"], True, 0),
+        ("scorecard points test AUC", sp_pts["test_metrics"]["auc"], 0.6562, 5e-4),
+        ("ECL LGD=0.6 ratio", ecl["lgd_grid"][1]["ecl_to_realized_ratio"], 0.9822, 5e-4),
         ("served artifact exists", (ROOT / "models/credit_pd.joblib").exists(), True, 0),
     ]
 

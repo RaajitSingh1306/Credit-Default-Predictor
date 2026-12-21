@@ -1,8 +1,8 @@
-"""make_results.py - generates RESULTS.md strictly from saved results/ JSON & CSV artifacts.
+"""make_results.py - generates the <!-- RESULTS:START --> block in README.md strictly from saved results/ JSON & CSV artifacts.
 
 Usage:
-    python analysis/make_results.py          # regenerate RESULTS.md
-    python analysis/make_results.py --check  # exit 1 if RESULTS.md or README.md headline numbers are out of sync
+    python analysis/make_results.py          # regenerate the results block in README.md
+    python analysis/make_results.py --check  # exit 1 if README.md generated block or headline numbers are out of sync
 """
 import json
 import sys
@@ -73,11 +73,9 @@ def build_results() -> tuple[str, list[str]]:
             add("| " + " | ".join(str(x) for x in r) + " |")
         add("")
 
-    add("# Detailed Results — Credit PD (Out-of-Time Lending Club, 2012-2015)")
-    add("")
     add(
-        "Every number below is generated directly from files in `results/` by `analysis/make_results.py` and verified offline via "
-        "`python run_all.py --check`. See [README.md](README.md) for the one-screen overview."
+        "_Every number in Sections 1–10 below is generated directly from files in `results/` by `analysis/make_results.py` and verified offline via "
+        "`python run_all.py --check`. Do not edit by hand._"
     )
     add("")
     add(f"## 1. Summary (out-of-time test: loans issued Jul-Dec 2015, n = {cs['test']['n']:,})")
@@ -242,7 +240,7 @@ def build_results() -> tuple[str, list[str]]:
         [
             [
                 f"{r.m:.2f}",
-                f"{r.L:.1f}",
+                f"{r.L:.1f}" if np.isclose(r.L, round(r.L, 1)) else f"{r.L:.2f}",
                 f"{r.cut_valid:.3f}",
                 f"{r.approve_rate_test:.3f}",
                 f"{r.bad_rate_approved:.3f}",
@@ -250,29 +248,6 @@ def build_results() -> tuple[str, list[str]]:
                 fmt4_nz(r["profit_per_$_applied_all"]),
             ]
             for _, r in cost.iterrows()
-        ],
-    )
-    add("### 6.2 Expected Credit Loss: `ECL = PD x LGD x EAD` (`src/07_ecl_model.py`, `results/ecl_summary.csv`)")
-    add("")
-    add(
-        f"Computed portfolio ECL on the out-of-time test book (`{ecl['test_loans']:,}` loans, total EAD `${ecl['total_ead']:,.0f}`) "
-        "using Platt-calibrated PD, `loan_amnt` as EAD, and the assumed LGD grid `{0.5, 0.6, 0.7, 0.8}`. "
-        "LGD is assumed, not estimated; Lending Club recovery data would be needed. "
-        "Because the same constant LGD multiplies both ECL and realized loss, the `0.9822` ratio is a single EAD-weighted PD calibration ratio (`sum(PD * EAD) / sum(y * EAD)`) that cancels LGD and says nothing about LGD accuracy."
-    )
-    add("")
-    table(
-        ["Assumed LGD", "Total EAD ($)", "Portfolio ECL ($)", "ECL Rate", "Realized Loss ($)", "ECL / Realized"],
-        [
-            [
-                f"{r['lgd_assumed']:.1f}",
-                f"${r['total_ead']:,.0f}",
-                f"${r['expected_credit_loss']:,.0f}",
-                f"{r['ecl_rate_pct']:.3f}%",
-                f"${r['realized_loss']:,.0f}",
-                f"{r['ecl_to_realized_ratio']:.4f}",
-            ]
-            for r in ecl["lgd_grid"]
         ],
     )
     add("### 6.1 Benchmarks against the lender's own pricing (`analysis/benchmarks.py`, `results/benchmarks.json`, `results/benchmarks_cost.csv`)")
@@ -304,6 +279,29 @@ def build_results() -> tuple[str, list[str]]:
                 f"{r.fico_alone_profit:.4f}",
             ]
             for _, r in bcost.iterrows()
+        ],
+    )
+    add("### 6.2 Expected Credit Loss: `ECL = PD x LGD x EAD` (`src/07_ecl_model.py`, `results/ecl_summary.csv`)")
+    add("")
+    add(
+        f"Computed portfolio ECL on the out-of-time test book (`{ecl['test_loans']:,}` loans, total EAD `${ecl['total_ead']:,.0f}`) "
+        "using Platt-calibrated PD, `loan_amnt` as EAD, and the assumed LGD grid `{0.5, 0.6, 0.7, 0.8}`. "
+        "LGD is assumed, not estimated; Lending Club recovery data would be needed. "
+        "Because the same constant LGD multiplies both ECL and realized loss, the `0.9822` ratio is a single EAD-weighted PD calibration ratio (`sum(PD * EAD) / sum(y * EAD)`) that cancels LGD and says nothing about LGD accuracy."
+    )
+    add("")
+    table(
+        ["Assumed LGD", "Total EAD ($)", "Portfolio ECL ($)", "ECL Rate", "Realized Loss ($)", "ECL / Realized"],
+        [
+            [
+                f"{r['lgd_assumed']:.1f}",
+                f"${r['total_ead']:,.0f}",
+                f"${r['expected_credit_loss']:,.0f}",
+                f"{r['ecl_rate_pct']:.3f}%",
+                f"${r['realized_loss']:,.0f}",
+                f"{r['ecl_to_realized_ratio']:.4f}",
+            ]
+            for r in ecl["lgd_grid"]
         ],
     )
     add("## 7. Fairness check on UCI data (`results/fairness_uci_groups.csv`, `fairness_uci_pairs.csv`)")
@@ -377,9 +375,17 @@ def build_results() -> tuple[str, list[str]]:
     headline_tokens = [
         f"{cs['test']['n']:,}",
         f"{bl['test_neg_fico']['auc']:.4f}",
+        f"{bl['test_neg_fico']['gini']:.4f}",
+        f"{bl['test_neg_fico']['ks']:.4f}",
         f"{sc['test']['auc']:.4f}",
+        f"{sc['test']['gini']:.4f}",
+        f"{sc['test']['ks']:.4f}",
         f"{g_ng['test']['auc']:.4f}",
+        f"{g_ng['test']['gini']:.4f}",
+        f"{g_ng['test']['ks']:.4f}",
         f"{bl['test_int_rate']['auc']:.4f}",
+        f"{bl['test_int_rate']['gini']:.4f}",
+        f"{bl['test_int_rate']['ks']:.4f}",
         f"{cb['platt']['ece']:.4f}",
         f"{ps['score_psi_valid_to_test']:.4f}",
         f"{h['cut_valid']:.3f}",
@@ -388,24 +394,44 @@ def build_results() -> tuple[str, list[str]]:
     return "\n".join(lines), headline_tokens
 
 
+START_TAG = "<!-- RESULTS:START -->"
+END_TAG = "<!-- RESULTS:END -->"
+
+
 def main():
-    results_path = ROOT / "RESULTS.md"
     readme_path = ROOT / "README.md"
-    expected, headline_tokens = build_results()
+    legacy_results_path = ROOT / "RESULTS.md"
+    expected_block, headline_tokens = build_results()
+    if not readme_path.exists():
+        print("FAIL: README.md does not exist.")
+        sys.exit(1)
+    readme_text = readme_path.read_text(encoding="utf-8")
+    if START_TAG not in readme_text or END_TAG not in readme_text:
+        print(f"FAIL: README.md missing {START_TAG} / {END_TAG} markers.")
+        sys.exit(1)
+
+    before, rest = readme_text.split(START_TAG, 1)
+    _, after = rest.split(END_TAG, 1)
+    updated_readme = f"{before}{START_TAG}\n{expected_block.rstrip()}\n{END_TAG}{after}"
+
     if "--check" in sys.argv:
-        current = results_path.read_text(encoding="utf-8") if results_path.exists() else ""
-        if current != expected:
-            print("FAIL: RESULTS.md is out of sync with results/. Run: python analysis/make_results.py")
+        if legacy_results_path.exists():
+            print("FAIL: Legacy RESULTS.md still exists; results are merged into README.md.")
             sys.exit(1)
-        readme_text = readme_path.read_text(encoding="utf-8") if readme_path.exists() else ""
-        missing = [tok for tok in headline_tokens if tok not in readme_text]
+        if readme_text != updated_readme:
+            print("FAIL: README.md results block is out of sync with results/. Run: python analysis/make_results.py")
+            sys.exit(1)
+        missing = [tok for tok in headline_tokens if tok not in before]
         if missing:
-            print(f"FAIL: README.md missing headline values from results/: {missing}")
+            print(f"FAIL: README.md headline section missing values from results/: {missing}")
             sys.exit(1)
-        print("PASS: RESULTS.md matches saved results/ and README.md headline numbers match.")
+        print("PASS: README.md results block and headline numbers match saved results/.")
         sys.exit(0)
-    results_path.write_text(expected, encoding="utf-8", newline="\n")
-    print(f"RESULTS.md generated ({len(expected)} chars)")
+
+    readme_path.write_text(updated_readme, encoding="utf-8", newline="\n")
+    if legacy_results_path.exists():
+        legacy_results_path.unlink()
+    print(f"README.md updated ({len(updated_readme)} chars)")
 
 
 if __name__ == "__main__":

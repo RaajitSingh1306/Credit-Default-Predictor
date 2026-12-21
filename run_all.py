@@ -95,7 +95,7 @@ def run_checks() -> int:
     r = subprocess.run([sys.executable, "analysis/make_results.py", "--check"], capture_output=True, text=True)
     readme_ok = r.returncode == 0
     bad += not readme_ok
-    print("%-28s %s" % ("RESULTS/README sync check", "PASS" if readme_ok else f"FAIL ({r.stdout.strip()})"))
+    print("%-28s %s" % ("README results sync check", "PASS" if readme_ok else f"FAIL ({r.stdout.strip()})"))
     print(f"{len(checks) + 1} checks, {bad} FAIL")
     return bad
 

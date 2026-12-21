@@ -86,10 +86,10 @@ def run_checks() -> int:
         bad += not ok
         print("%-28s got %-10s expected %-10s %s" % (name, got, exp, "PASS" if ok else "FAIL"))
 
-    r = subprocess.run([sys.executable, "make_readme.py", "--check"], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "analysis/make_results.py", "--check"], capture_output=True, text=True)
     readme_ok = r.returncode == 0
     bad += not readme_ok
-    print("%-28s %s" % ("README sync check", "PASS" if readme_ok else f"FAIL ({r.stdout.strip()})"))
+    print("%-28s %s" % ("RESULTS/README sync check", "PASS" if readme_ok else f"FAIL ({r.stdout.strip()})"))
     print(f"{len(checks) + 1} checks, {bad} FAIL")
     return bad
 
@@ -104,7 +104,7 @@ if __name__ == "__main__":
                 run_step(s)
         else:
             print("skipped fairness: data/UCI_Credit_Card.csv not found")
-        run_step("make_readme.py")
+        run_step("analysis/make_results.py")
     bad = run_checks()
     if not offline_check:
         print("results files changed vs HEAD (empty means byte-identical):")

@@ -1,17 +1,22 @@
-"""make_readme.py - generates README.md strictly from saved results/ JSON & CSV artifacts.
+"""make_results.py - generates RESULTS.md strictly from saved results/ JSON & CSV artifacts.
 
 Usage:
-    python make_readme.py          # regenerate README.md
-    python make_readme.py --check  # exit 1 if README.md differs from generated output
+    python analysis/make_results.py          # regenerate RESULTS.md
+    python analysis/make_results.py --check  # exit 1 if RESULTS.md or README.md headline numbers are out of sync
 """
 import json
 import sys
 from pathlib import Path
 
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parent
+from src.features import ROOT  # noqa: E402
+
 RD = ROOT / "results"
 
 
@@ -19,7 +24,7 @@ def jl(name: str):
     return json.loads((RD / name).read_text(encoding="utf-8"))
 
 
-def build_readme() -> str:
+def build_results() -> tuple[str, list[str]]:
     cs_all = jl("cohort_summary.json")
     cs = cs_all["splits"]
     bl = jl("baseline_lc_grade.json")
@@ -68,18 +73,11 @@ def build_readme() -> str:
             add("| " + " | ".join(str(x) for x in r) + " |")
         add("")
 
-    add("# Credit PD: Out-of-Time Credit Risk Model on Lending Club (36-Month Loans, 2012-2015)")
+    add("# Detailed Results — Credit PD (Out-of-Time Lending Club, 2012-2015)")
     add("")
     add(
-        "A scikit-learn pipeline for probability of default on real, dated loans: cohort definition that handles censored outcomes, "
-        "a time-based split, a WoE logistic scorecard, a monotonically constrained gradient-boosting challenger with recency-encoded "
-        "delinquency/public-record features, Platt calibration, PSI drift checks, an expected-loss cutoff, a fairness check on a second "
-        "dataset, and a FastAPI + Streamlit scoring demo."
-    )
-    add("")
-    add(
-        "Every number below is generated directly from files in `results/` by `make_readme.py` and verified offline via "
-        "`python run_all.py --check`. This replaces an earlier loan-approval audit on synthetic data (removed from the working tree; retained in git history)."
+        "Every number below is generated directly from files in `results/` by `analysis/make_results.py` and verified offline via "
+        "`python run_all.py --check`. See [README.md](README.md) for the one-screen overview."
     )
     add("")
     add(f"## 1. Summary (out-of-time test: loans issued Jul-Dec 2015, n = {cs['test']['n']:,})")
@@ -168,11 +166,11 @@ def build_readme() -> str:
     add("## 3. Models and results (`results/baseline_lc_grade.json`, `scorecard.json`, `gbm.json`)")
     add("")
     add(
-        f"- **Scorecard (`scorecard.py`):** up to 10 train quantile bins plus `Missing`; smoothed WoE; L2 logistic regression (`C = 1.0`). "
+        f"- **Scorecard (`src/02_scorecard.py`):** up to 10 train quantile bins plus `Missing`; smoothed WoE; L2 logistic regression (`C = 1.0`). "
         f"Largest IV is `{top_iv['feature']}` at {top_iv['iv']:.4f}."
     )
     add(
-        f"- **Challenger (`gbm.py`):** `HistGradientBoostingClassifier`, 15 leaves, learning rate 0.05, monotonic constraints on credit-risk "
+        f"- **Challenger (`src/04_gbm.py`):** `HistGradientBoostingClassifier`, 15 leaves, learning rate 0.05, monotonic constraints on credit-risk "
         f"drivers (`fico_range_low: -1`, `dti/delinq_2yrs/inq_last_6mths/delinq_recency/record_recency/pub_rec/pub_rec_bankruptcies/loan_to_inc: +1`), "
         f"trees chosen on valid in steps of 25 up to 600 ({g_ng['best_iter_on_valid']} selected)."
     )
@@ -193,7 +191,7 @@ def build_readme() -> str:
         f"monotonic boosting {g_ng['train']['auc']:.4f} / {g_ng['valid']['auc']:.4f} / {g_ng['test']['auc']:.4f}."
     )
     add("")
-    add("### 3.1 WoE Scorecard Points (`scorecard_points.py`, `results/scorecard_points_table.csv`)")
+    add("### 3.1 WoE Scorecard Points (`src/03_scorecard_points.py`, `results/scorecard_points_table.csv`)")
     add("")
     add(
         f"Converted the WoE logistic scorecard into standard credit points (**Base = {sc_pts['scaling']['base_score']:.0f}** at "
@@ -254,7 +252,7 @@ def build_readme() -> str:
             for _, r in cost.iterrows()
         ],
     )
-    add("### 6.2 Expected Credit Loss: `ECL = PD x LGD x EAD` (`ecl_model.py`, `results/ecl_summary.csv`)")
+    add("### 6.2 Expected Credit Loss: `ECL = PD x LGD x EAD` (`src/07_ecl_model.py`, `results/ecl_summary.csv`)")
     add("")
     add(
         f"Computed portfolio ECL on the out-of-time test book (`{ecl['test_loans']:,}` loans, total EAD `${ecl['total_ead']:,.0f}`) "
@@ -277,7 +275,7 @@ def build_readme() -> str:
             for r in ecl["lgd_grid"]
         ],
     )
-    add("### 6.1 Benchmarks against the lender's own pricing (`tests/benchmarks.py`, `results/benchmarks.json`, `results/benchmarks_cost.csv`)")
+    add("### 6.1 Benchmarks against the lender's own pricing (`analysis/benchmarks.py`, `results/benchmarks.json`, `results/benchmarks_cost.csv`)")
     add("")
     table(
         ["Score", "Test AUC", "95% interval"],
@@ -330,17 +328,17 @@ def build_readme() -> str:
         ["Comparison", "Default rate", "Flag rate", "False-positive rate"],
         [[k, v["default_rate"], v["flag_rate"], v["fpr"]] for k, v in fp_piv.items()],
     )
-    add("## 8. Serving & Monotonicity Check (`app.py`, `streamlit_app.py`, `results/missing_field_check.json`, `results/latency.json`)")
+    add("## 8. Serving & Monotonicity Check (`app/api.py`, `app/streamlit_app.py`, `results/missing_field_check.json`, `results/latency.json`)")
     add("")
     sw_d = mf["pd_sweep_typical_applicant"]["mths_since_last_delinq"]
     sw_r = mf["pd_sweep_typical_applicant"]["mths_since_last_record"]
     add(
-        "- `app.py` (FastAPI) loads `models/credit_pd.joblib` (monotonic HGB model, Platt calibrator, category maps, reference profile, cutoff), "
+        "- `app/api.py` (FastAPI) loads `models/credit_pd.joblib` (monotonic HGB model, Platt calibrator, category maps, reference profile, cutoff), "
         "enforces Pydantic input bounds (`fico_range_low` 300-850, `dti >= 0`, `loan_amnt > 0`, `annual_inc > 0`, `cutoff` 0-1), "
         "and maps unseen categories cleanly to `Missing` (or trained mode fallback when a field had zero nulls in train) rather than `NaN`."
     )
     add(
-        f"- **Monotonicity diagnostic (`tests/check_missing.py`):** For the typical applicant profile, sweeping `mths_since_last_delinq` gives "
+        f"- **Monotonicity diagnostic (`analysis/check_missing.py`):** For the typical applicant profile, sweeping `mths_since_last_delinq` gives "
         f"`None -> {sw_d['None']:.4f}`, `96m -> {sw_d['96']:.4f}`, `24m -> {sw_d['24']:.4f}`, `6m -> {sw_d['6']:.4f}` "
         f"(`monotonic_ok = {mf['monotonic_ok']['mths_since_last_delinq']}`); sweeping `mths_since_last_record` gives "
         f"`None -> {sw_r['None']:.4f}`, `100m -> {sw_r['100']:.4f}`, `6m -> {sw_r['6']:.4f}` "
@@ -351,7 +349,7 @@ def build_readme() -> str:
         f"p50 `{lat['p50_ms']:.2f}` ms, p95 `{lat['p95_ms']:.2f}` ms, max `{lat['max_ms']:.2f}` ms."
     )
     add("")
-    add("### API Endpoints (`app.py`)")
+    add("### API Endpoints (`app/api.py`)")
     add("")
     add("- `GET /` — health check (`{\"status\": \"Credit PD API is running\"}`).")
     add("- `GET /schema` — returns valid categorical values (excluding `Missing`), default cutoff, cost assumptions, and package versions.")
@@ -370,82 +368,44 @@ def build_readme() -> str:
             [f"UCI fairness check: {uci_auc_wo:.4f} AUC without protected cols vs {uci_auc_wi:.4f} with them", "`results/fairness_uci_groups.csv`, `results/fairness_uci_pairs.csv`", "Separate Taiwan credit-card dataset and random split; does not transfer to Lending Club"],
         ],
     )
-    add("## 10. Project Structure")
+    add("## 10. Limitations")
     add("")
-    add("```text")
-    add("Credit-Default-Predictor/")
-    add("├── .github/workflows/ci.yml   # Offline check & pytest CI")
-    add("├── models/credit_pd.joblib    # Trained monotonic HGB + Platt calibrator")
-    add("├── results/                   # Saved JSON/CSV metrics, logs, & pre-drop runs")
-    add("├── tests/                     # Offline API tests, benchmarks, fairness, PSI, & verification")
-    add("├── app.py                     # FastAPI scoring service (/, /schema, /score)")
-    add("├── streamlit_app.py           # Streamlit UI client (uses API_URL env var)")
-    add("├── build_cohort.py            # Cohort filtering & time-based split")
-    add("├── features.py                # 21 features + delinquency/record recency")
-    add("├── scorecard.py / gbm.py      # WoE logistic scorecard & monotonic HGB")
-    add("├── calib.py / cost.py / scorecard_points.py / ecl_model.py")
-    add("├── train_final.py             # Fits & saves served pipeline")
-    add("├── run_all.py                 # End-to-end runner & --check verifier")
-    add("├── make_readme.py             # Generates README.md from results/")
-    add("├── requirements.txt           # Python dependencies")
-    add("├── LICENSE                    # MIT License")
-    add("└── README.md                  # Generated project documentation")
-    add("```")
-    add("")
-    add("## 11. Limitations")
-    add("")
-    add("- **Accepted Loans Only**: Trained on funded 36-month Lending Club loans (2012–2015) without reject inference for declined applications.")
+    add("- **Accepted Loans Only**: Trained on funded 36-month Lending Club loans (2012-2015) without reject inference for declined applications.")
     add("- **Occlusion vs. SHAP**: `/score` `top_drivers` use single-feature occlusion against a reference profile, not TreeSHAP or regulatory adverse-action notices.")
     add("- **Lender Rate Benchmark & Static Assumptions**: Lender `int_rate` alone achieves higher AUC (`0.6812`) and wins 11/12 cost-grid cells under flat margin/LGD assumptions; UCI fairness metrics do not transfer to Lending Club.")
     add("")
-    add("## 12. Reproduce & Verify")
-    add("")
-    add("```bash")
-    add("git clone https://github.com/RaajitSingh1306/Credit-Default-Predictor.git")
-    add("cd Credit-Default-Predictor")
-    add("python -m venv .venv")
-    add("# Linux / macOS: source .venv/bin/activate | Windows: .\\.venv\\Scripts\\Activate.ps1")
-    add("pip install -r requirements.txt pytest")
-    add("")
-    add("# Fast offline check on a fresh clone (runs in CI & tests/fresh_clone_test.sh; 5 tests in tests/test_api.py):")
-    add("python run_all.py --check")
-    add("python -m pytest -q")
-    add("")
-    add("# Full rebuild (requires data/accepted_2007_to_2018Q4.csv; optional data/UCI_Credit_Card.csv):")
-    add("python run_all.py")
-    add("```")
-    add("")
-    add("Run the FastAPI backend and Streamlit UI in two terminals (override `API_URL` if the API is not on `http://127.0.0.1:8000`):")
-    add("")
-    add("```bash")
-    add("# Terminal 1 — FastAPI scoring service")
-    add("python -m uvicorn app:app --host 127.0.0.1 --port 8000")
-    add("```")
-    add("")
-    add("```bash")
-    add("# Terminal 2 — Streamlit UI (defaults to API_URL=http://127.0.0.1:8000)")
-    add("python -m streamlit run streamlit_app.py")
-    add("```")
-    add("")
-    add("## 13. License")
-    add("")
-    add("[MIT License](LICENSE). Educational portfolio project; not a consumer credit-scoring or adverse-action decision system.")
-    add("")
-    return "\n".join(lines)
+    headline_tokens = [
+        f"{cs['test']['n']:,}",
+        f"{bl['test_neg_fico']['auc']:.4f}",
+        f"{sc['test']['auc']:.4f}",
+        f"{g_ng['test']['auc']:.4f}",
+        f"{bl['test_int_rate']['auc']:.4f}",
+        f"{cb['platt']['ece']:.4f}",
+        f"{ps['score_psi_valid_to_test']:.4f}",
+        f"{h['cut_valid']:.3f}",
+        f"{h['profit_per_$_applied_model']:.4f}",
+    ]
+    return "\n".join(lines), headline_tokens
 
 
 def main():
+    results_path = ROOT / "RESULTS.md"
     readme_path = ROOT / "README.md"
-    expected = build_readme()
+    expected, headline_tokens = build_results()
     if "--check" in sys.argv:
-        current = readme_path.read_text(encoding="utf-8") if readme_path.exists() else ""
+        current = results_path.read_text(encoding="utf-8") if results_path.exists() else ""
         if current != expected:
-            print("FAIL: README.md is out of sync with results/. Run: python make_readme.py")
+            print("FAIL: RESULTS.md is out of sync with results/. Run: python analysis/make_results.py")
             sys.exit(1)
-        print("PASS: README.md matches saved results/ artifacts.")
+        readme_text = readme_path.read_text(encoding="utf-8") if readme_path.exists() else ""
+        missing = [tok for tok in headline_tokens if tok not in readme_text]
+        if missing:
+            print(f"FAIL: README.md missing headline values from results/: {missing}")
+            sys.exit(1)
+        print("PASS: RESULTS.md matches saved results/ and README.md headline numbers match.")
         sys.exit(0)
-    readme_path.write_text(expected, encoding="utf-8", newline="\n")
-    print(f"README.md generated ({len(expected)} chars)")
+    results_path.write_text(expected, encoding="utf-8", newline="\n")
+    print(f"RESULTS.md generated ({len(expected)} chars)")
 
 
 if __name__ == "__main__":

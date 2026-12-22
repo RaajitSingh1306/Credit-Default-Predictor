@@ -1,16 +1,33 @@
+"""FastAPI scoring service for the calibrated Credit PD model.
+
+Inputs:
+    models/credit_pd.joblib
+
+Outputs:
+    HTTP endpoints: GET /, GET /schema, POST /score?cutoff=...
+"""
 import os
+
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 from pathlib import Path
 from typing import Annotated
-import joblib, numpy as np, pandas as pd
+
+import joblib
+import numpy as np
+import pandas as pd
 from fastapi import FastAPI, Query
 from pydantic import BaseModel, Field
 
 ART = joblib.load(Path(__file__).resolve().parents[1] / "models" / "credit_pd.joblib")
-MODEL, PLATT = ART["model"], ART["platt"]
-FEATS, NUM, CAT = ART["feats"], ART["num"], ART["cat"]
-MAPS, REF, CUTOFF = ART["cat_maps"], ART["ref"], ART["cutoff"]
-CATC = [c + "_c" for c in CAT]
+MODEL = ART["model"]
+PLATT = ART["platt"]
+FEATS = ART["feats"]
+NUM = ART["num"]
+CAT = ART["cat"]
+MAPS = ART["cat_maps"]
+REF = ART["ref"]
+CUTOFF = ART["cutoff"]
+ENCODED_CAT_COLS = [f"{col}_c" for col in CAT]
 
 app = FastAPI(title="Credit PD scoring")
 
@@ -38,44 +55,45 @@ class Application(BaseModel):
     purpose: str | None = None
 
 
-def _recency(val):
+def _encode_recency(val):
     if val is None or (isinstance(val, float) and np.isnan(val)):
         return 0.0
     return float(1.0 / (1.0 + max(float(val), 0.0)))
 
 
-def build(a):
+def build(payload):
     row = {}
-    for f in NUM:
-        if f == "delinq_recency":
-            row[f] = _recency(a.get("mths_since_last_delinq"))
-        elif f == "record_recency":
-            row[f] = _recency(a.get("mths_since_last_record"))
-        elif f == "loan_to_inc":
-            row[f] = float(a["loan_amnt"]) / float(a["annual_inc"])
+    for feat in NUM:
+        if feat == "delinq_recency":
+            row[feat] = _encode_recency(payload.get("mths_since_last_delinq"))
+        elif feat == "record_recency":
+            row[feat] = _encode_recency(payload.get("mths_since_last_record"))
+        elif feat == "loan_to_inc":
+            row[feat] = float(payload["loan_amnt"]) / float(payload["annual_inc"])
         else:
-            v = a.get(f)
-            row[f] = np.nan if v is None else float(v)
+            val = payload.get(feat)
+            row[feat] = np.nan if val is None else float(val)
     if "mths_since_last_delinq" in NUM:
-        v = a.get("mths_since_last_delinq")
-        row["mths_since_last_delinq"] = np.nan if v is None else float(v)
+        val = payload.get("mths_since_last_delinq")
+        row["mths_since_last_delinq"] = np.nan if val is None else float(val)
     if "mths_since_last_record" in NUM:
-        v = a.get("mths_since_last_record")
-        row["mths_since_last_record"] = np.nan if v is None else float(v)
-    row["loan_to_inc"] = float(a["loan_amnt"]) / float(a["annual_inc"])
+        val = payload.get("mths_since_last_record")
+        row["mths_since_last_record"] = np.nan if val is None else float(val)
+    row["loan_to_inc"] = float(payload["loan_amnt"]) / float(payload["annual_inc"])
     if not (0 <= row["dti"] <= 100):
         row["dti"] = np.nan
-    for c in CAT:
-        v = a.get(c)
-        fallback = MAPS[c].get("Missing", REF[c + "_c"])
-        key = "Missing" if v is None else v
-        row[c + "_c"] = float(MAPS[c].get(key, fallback))
+    for col in CAT:
+        val = payload.get(col)
+        fallback = MAPS[col].get("Missing", REF[f"{col}_c"])
+        key = "Missing" if val is None else val
+        row[f"{col}_c"] = float(MAPS[col].get(key, fallback))
     return pd.DataFrame([row])[FEATS].astype(float)
 
 
 def calibrated(df):
-    raw = np.clip(MODEL.predict_proba(df)[:, 1], 1e-6, 1 - 1e-6)
-    return PLATT.predict_proba(np.log(raw / (1 - raw)).reshape(-1, 1))[:, 1]
+    raw_probs = np.clip(MODEL.predict_proba(df)[:, 1], 1e-6, 1 - 1e-6)
+    logits = np.log(raw_probs / (1 - raw_probs)).reshape(-1, 1)
+    return PLATT.predict_proba(logits)[:, 1]
 
 
 @app.get("/")
@@ -86,7 +104,7 @@ def root():
 @app.get("/schema")
 def schema():
     return {
-        "categories": {c: [k for k in MAPS[c] if k != "Missing"] for c in CAT},
+        "categories": {col: [key for key in MAPS[col] if key != "Missing"] for col in CAT},
         "cutoff": CUTOFF,
         "assumptions": ART["cutoff_assumptions"],
         "versions": ART["versions"],
@@ -94,27 +112,27 @@ def schema():
 
 
 @app.post("/score")
-def score(a: Application, cutoff: Annotated[float | None, Query(ge=0.0, le=1.0)] = None):
-    x = build(a.model_dump())
-    occ = pd.concat([x] * len(FEATS), ignore_index=True)
-    for i, f in enumerate(FEATS):
-        occ.loc[i, f] = REF[f]
-    ps = calibrated(pd.concat([x, occ], ignore_index=True))
-    p = float(ps[0])
-    deltas = p - ps[1:]
-    cut = CUTOFF if cutoff is None else cutoff
-    top = np.argsort(-np.abs(deltas))[:5]
+def score(application: Application, cutoff: Annotated[float | None, Query(ge=0.0, le=1.0)] = None):
+    features_row = build(application.model_dump())
+    occluded_rows = pd.concat([features_row] * len(FEATS), ignore_index=True)
+    for idx, feat in enumerate(FEATS):
+        occluded_rows.loc[idx, feat] = REF[feat]
+    all_probs = calibrated(pd.concat([features_row, occluded_rows], ignore_index=True))
+    pd_score = float(all_probs[0])
+    deltas = pd_score - all_probs[1:]
+    active_cutoff = CUTOFF if cutoff is None else cutoff
+    top_indices = np.argsort(-np.abs(deltas))[:5]
     return {
-        "pd": round(p, 4),
-        "decision": "approve" if p <= cut else "decline",
-        "cutoff": cut,
+        "pd": round(pd_score, 4),
+        "decision": "approve" if pd_score <= active_cutoff else "decline",
+        "cutoff": active_cutoff,
         "assumptions": ART["cutoff_assumptions"],
         "top_drivers": [
             {
-                "feature": FEATS[i][:-2] if FEATS[i] in CATC else FEATS[i],
-                "effect_on_pd": round(float(deltas[i]), 4),
+                "feature": FEATS[idx][:-2] if FEATS[idx] in ENCODED_CAT_COLS else FEATS[idx],
+                "effect_on_pd": round(float(deltas[idx]), 4),
             }
-            for i in top
+            for idx in top_indices
         ],
         "note": "Drivers are single-feature occlusion vs a reference profile: train median, most common category, and 0 recency for delinquency/public-record fields (positive raises PD). Not SHAP and not adverse-action reasons.",
     }

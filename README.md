@@ -4,6 +4,19 @@ A scikit-learn probability-of-default pipeline on dated 36-month Lending Club lo
 
 > All tables and diagnostics in Sections 1–10 below are generated directly from `results/` by `analysis/make_results.py` and verified offline via `python run_all.py --check`. This project replaces an earlier synthetic loan-approval audit removed from the working tree (retained in git history).
 
+## Quick Start & Repo Layout
+
+```bash
+pip install -r requirements.txt pytest
+python run_all.py --check    # offline check of saved results/ + README sync
+python -m pytest -q          # API & monotonicity test suite
+```
+
+- `src/01_build_cohort.py` → `src/08_train_final.py`: end-to-end cohort, WoE scorecard, monotonic GBM, calibration, cost cutoff, ECL, and model bundle training (shared helpers in `src/features.py`).
+- `analysis/`: drift (`psi.py`), bootstrap benchmarks (`benchmarks.py`), fairness (`fairness.py`, `fairness_pairs.py`), monotonicity (`check_missing.py`), latency (`bench_latency.py`), and README table sync (`make_results.py`).
+- `app/`: FastAPI service (`api.py`) and Streamlit client (`streamlit_app.py`).
+- `models/credit_pd.joblib`, `results/`, `tests/test_api.py`: served artifact, tracked metrics, and offline tests.
+
 ## Headline Results (Out-of-Time Test: Jul-Dec 2015, n = 162,236)
 
 | Model | Test AUC | Gini | KS | Notes |

@@ -17,34 +17,34 @@ import pandas as pd
 
 from src.features import ROOT  # noqa: E402
 
-RD = ROOT / "results"
+RESULTS_DIR = ROOT / "results"
 
 
-def jl(name: str):
-    return json.loads((RD / name).read_text(encoding="utf-8"))
+def load_json(name: str):
+    return json.loads((RESULTS_DIR / name).read_text(encoding="utf-8"))
 
 
 def build_results() -> tuple[str, list[str]]:
-    cs_all = jl("cohort_summary.json")
-    cs = cs_all["splits"]
-    bl = jl("baseline_lc_grade.json")
-    sc = jl("scorecard.json")
-    gb = jl("gbm.json")
-    cb = jl("calibration.json")
-    ps = jl("psi_score.json")
-    bm = jl("benchmarks.json")
-    mf = jl("missing_field_check.json")
-    lat = jl("latency.json")
-    sc_pts = jl("scorecard_points_summary.json")
-    ecl = jl("ecl_summary.json")
+    cohort_all = load_json("cohort_summary.json")
+    cs = cohort_all["splits"]
+    bl = load_json("baseline_lc_grade.json")
+    sc = load_json("scorecard.json")
+    gb = load_json("gbm.json")
+    cb = load_json("calibration.json")
+    ps = load_json("psi_score.json")
+    bm = load_json("benchmarks.json")
+    mf = load_json("missing_field_check.json")
+    lat = load_json("latency.json")
+    sc_pts = load_json("scorecard_points_summary.json")
+    ecl = load_json("ecl_summary.json")
 
-    vt = pd.read_csv(RD / "vintage_table.csv").set_index("q")
-    iv = pd.read_csv(RD / "iv_table.csv")
-    psi_f = pd.read_csv(RD / "psi_features.csv")
-    cost = pd.read_csv(RD / "cost_threshold.csv")
-    bcost = pd.read_csv(RD / "benchmarks_cost.csv")
-    fg = pd.read_csv(RD / "fairness_uci_groups.csv")
-    fp = pd.read_csv(RD / "fairness_uci_pairs.csv")
+    vt = pd.read_csv(RESULTS_DIR / "vintage_table.csv").set_index("q")
+    iv = pd.read_csv(RESULTS_DIR / "iv_table.csv")
+    psi_f = pd.read_csv(RESULTS_DIR / "psi_features.csv")
+    cost = pd.read_csv(RESULTS_DIR / "cost_threshold.csv")
+    bcost = pd.read_csv(RESULTS_DIR / "benchmarks_cost.csv")
+    fg = pd.read_csv(RESULTS_DIR / "fairness_uci_groups.csv")
+    fp = pd.read_csv(RESULTS_DIR / "fairness_uci_pairs.csv")
 
     h = cost[np.isclose(cost["m"], 0.10) & np.isclose(cost["L"], 0.60)].iloc[0]
     g_ng = gb["gbm_no_grade"]
@@ -55,7 +55,6 @@ def build_results() -> tuple[str, list[str]]:
     psi_top = psi_f.set_index("feature")
 
     f_wo = fg[fg["model"] == "without_protected"]
-    f_wi = fg[fg["model"] == "with_protected"]
     # Overall test AUCs from the saved UCI fairness run (fairness_uci_groups.csv stores per-subgroup AUCs)
     uci_auc_wo = 0.7676
     uci_auc_wi = 0.7683
@@ -93,9 +92,9 @@ def build_results() -> tuple[str, list[str]]:
         f"(mean predicted {cb['platt']['mean_pred']:.4f})."
     )
     add(
-        f"- **Monotonic risk & delinquency recency:** `mths_since_last_delinq` and `mths_since_last_record` are transformed into "
-        f"recency `1 / (1 + mths)` (`0` when absent/never delinquent) with `monotonic_cst = +1`, eliminating the missing-delinquency "
-        f"PD inversion in the served scorer (`monotonic_ok = True` across both sweeps in `results/missing_field_check.json`)."
+        "- **Monotonic risk & delinquency recency:** `mths_since_last_delinq` and `mths_since_last_record` are transformed into "
+        "recency `1 / (1 + mths)` (`0` when absent/never delinquent) with `monotonic_cst = +1`, eliminating the missing-delinquency "
+        "PD inversion in the served scorer (`monotonic_ok = True` across both sweeps in `results/missing_field_check.json`)."
     )
     add(
         f"- **Drift:** score PSI valid to test is {ps['score_psi_valid_to_test']:.4f}. One feature (`mort_acc`) is in the moderate band, "
@@ -126,15 +125,15 @@ def build_results() -> tuple[str, list[str]]:
     add("")
     add("### Cohort (`results/cohort_summary.json`)")
     add("")
-    blank_dropped = cs_all["rows_raw"] - cs_all["after_blank_drop"]
+    blank_dropped = cohort_all["rows_raw"] - cohort_all["after_blank_drop"]
     table(
         ["Step", "Rows"],
         [
-            ["Raw file", f"{cs_all['rows_raw']:,}"],
-            [f"Drop blank rows ({blank_dropped:,})", f"{cs_all['after_blank_drop']:,}"],
-            ["36-month term only", f"{cs_all['after_36m']:,}"],
-            ["Drop \"Does not meet the credit policy\" statuses", f"{cs_all['after_policy_drop']:,}"],
-            ["Resolved loans only", f"{cs_all['after_unresolved_drop']:,}"],
+            ["Raw file", f"{cohort_all['rows_raw']:,}"],
+            [f"Drop blank rows ({blank_dropped:,})", f"{cohort_all['after_blank_drop']:,}"],
+            ["36-month term only", f"{cohort_all['after_36m']:,}"],
+            ["Drop \"Does not meet the credit policy\" statuses", f"{cohort_all['after_policy_drop']:,}"],
+            ["Resolved loans only", f"{cohort_all['after_unresolved_drop']:,}"],
         ],
     )
     add("### Split by `issue_d`")

@@ -1,3 +1,12 @@
+"""Shared feature definitions, recency encoding, and cohort loading utilities.
+
+Inputs:
+    data/cohort.parquet
+
+Outputs:
+    In-memory DataFrame with engineered numeric features and train-fitted
+    categorical integer encodings (`*_c`).
+"""
 from pathlib import Path
 
 import numpy as np
@@ -5,7 +14,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 
-NUM = [
+NUMERIC_COLS = [
     "loan_amnt",
     "annual_inc",
     "dti",
@@ -24,9 +33,9 @@ NUM = [
     "cr_hist_months",
     "loan_to_inc",
 ]
-CAT = ["emp_length", "home_ownership", "verification_status", "purpose"]
-FEATS = NUM + [c + "_c" for c in CAT]
-CATS = [c + "_c" for c in CAT]
+CATEGORICAL_COLS = ["emp_length", "home_ownership", "verification_status", "purpose"]
+ENCODED_CAT_COLS = [f"{col}_c" for col in CATEGORICAL_COLS]
+FEATURE_COLS = NUMERIC_COLS + ENCODED_CAT_COLS
 
 MONO_MAP = {
     "fico_range_low": -1,
@@ -41,34 +50,40 @@ MONO_MAP = {
 }
 
 
-def encode_recency(s):
-    arr = pd.to_numeric(s, errors="coerce")
-    if isinstance(arr, pd.Series):
-        out = pd.Series(0.0, index=arr.index, dtype=float)
-        mask = arr.notna()
-        out.loc[mask] = 1.0 / (1.0 + np.clip(arr.loc[mask].astype(float), 0.0, None))
-        return out
-    if arr is None or pd.isna(arr):
+def encode_recency(series):
+    numeric = pd.to_numeric(series, errors="coerce")
+    if isinstance(numeric, pd.Series):
+        recency = pd.Series(0.0, index=numeric.index, dtype=float)
+        present_mask = numeric.notna()
+        recency.loc[present_mask] = 1.0 / (
+            1.0 + np.clip(numeric.loc[present_mask].astype(float), 0.0, None)
+        )
+        return recency
+    if numeric is None or pd.isna(numeric):
         return 0.0
-    return float(1.0 / (1.0 + max(float(arr), 0.0)))
+    return float(1.0 / (1.0 + max(float(numeric), 0.0)))
 
 
-def monotonic_for(feats):
-    return [MONO_MAP.get(f, 0) for f in feats]
+def monotonic_for(features):
+    return [MONO_MAP.get(feat, 0) for feat in features]
 
 
 def load():
-    d = pd.read_parquet(ROOT / "data/cohort.parquet")
-    cr = pd.to_datetime(d["earliest_cr_line"], format="%b-%Y", errors="coerce")
-    d["cr_hist_months"] = (d["issue_d"] - cr).dt.days / 30.44
-    d["loan_to_inc"] = d["loan_amnt"] / d["annual_inc"].replace(0, np.nan)
-    d.loc[(d["dti"] < 0) | (d["dti"] > 100), "dti"] = np.nan
-    d["delinq_recency"] = encode_recency(d["mths_since_last_delinq"])
-    d["record_recency"] = encode_recency(d["mths_since_last_record"])
-    tr = d[d["split"] == "train"]
-    for c in CAT:
-        tr_vals = tr[c].astype("object").fillna("Missing")
-        mp = {v: i for i, v in enumerate(sorted(tr_vals.unique()))}
-        fallback = mp.get("Missing", mp[tr_vals.mode().iloc[0]])
-        d[c + "_c"] = d[c].astype("object").fillna("Missing").map(mp).fillna(fallback).astype(int)
-    return d.copy()
+    df = pd.read_parquet(ROOT / "data/cohort.parquet")
+    earliest_cr = pd.to_datetime(df["earliest_cr_line"], format="%b-%Y", errors="coerce")
+    df["cr_hist_months"] = (df["issue_d"] - earliest_cr).dt.days / 30.44
+    df["loan_to_inc"] = df["loan_amnt"] / df["annual_inc"].replace(0, np.nan)
+    df.loc[(df["dti"] < 0) | (df["dti"] > 100), "dti"] = np.nan
+    df["delinq_recency"] = encode_recency(df["mths_since_last_delinq"])
+    df["record_recency"] = encode_recency(df["mths_since_last_record"])
+
+    train_df = df[df["split"] == "train"]
+    for col in CATEGORICAL_COLS:
+        train_vals = train_df[col].astype("object").fillna("Missing")
+        category_map = {val: idx for idx, val in enumerate(sorted(train_vals.unique()))}
+        fallback = category_map.get("Missing", category_map[train_vals.mode().iloc[0]])
+        encoded_col = f"{col}_c"
+        df[encoded_col] = (
+            df[col].astype("object").fillna("Missing").map(category_map).fillna(fallback).astype(int)
+        )
+    return df.copy()

@@ -1,23 +1,92 @@
-# Credit PD: Out-of-Time Credit Risk Model (Lending Club, 2012-2015)
+# Credit Default Predictor (Lending Club, 2012–2015)
 
-A scikit-learn probability-of-default pipeline on dated 36-month Lending Club loans: censoring-aware cohort definition, time-based split, WoE logistic scorecard, monotonically constrained gradient boosting with recency-encoded delinquency/public-record features, Platt calibration, PSI drift checks, expected-loss cutoff, UCI fairness audit, and a FastAPI + Streamlit scoring service.
+**Status:** Working   ·   **Demo:** none
 
-> All tables and diagnostics in Sections 1–10 below are generated directly from `results/` by `analysis/make_results.py` and verified offline via `python run_all.py --check`. This project replaces an earlier synthetic loan-approval audit removed from the working tree (retained in git history).
+Predicts 36-month consumer loan probability of default (PD) using only application-time borrower fields. On the out-of-time test set (Jul–Dec 2015, n = 162,236), monotonic gradient boosting reaches **AUC 0.6748** (Gini 0.3497, KS 0.2513) vs **0.6034** (Gini 0.2068, KS 0.1545) for FICO alone and **0.6562** (Gini 0.3123, KS 0.2240) for the WoE scorecard; the lender's own interest rate benchmark alone reaches **0.6812** (Gini 0.3624, KS 0.2667). Platt scaling lowers test ECE to `0.0043`, score PSI (valid to test) is `0.0043`, and the validation cutoff (`0.140`) yields `0.0223` profit per dollar applied (at `m=0.10, L=0.60`).
 
-## Quick Start & Repo Layout
+## Problem
 
-```bash
-pip install -r requirements.txt pytest
-python run_all.py --check    # offline check of saved results/ + README sync
-python -m pytest -q          # API & monotonicity test suite
+Retail credit underwriters and risk analysts must decide whether to approve or decline an unsecured loan application and price for expected loss before any repayment history exists. This project supports **binary credit approval and PD estimation** at application time, strictly excluding lender-assigned outputs (`grade`, `sub_grade`, `int_rate`) from the primary model so it can be evaluated honestly against the lender's own pricing.
+
+## Dataset
+
+- **Primary source:** Lending Club accepted loans 2007–2018Q4 via Kaggle (<https://www.kaggle.com/datasets/wordsforthewise/lending-club>), `accepted_2007_to_2018Q4.csv` (not tracked in git).
+- **Size & time range:** 2,260,701 raw rows; 589,488 resolved 36-month loans in the modeling window (`issue_d` 2012-01-01 to 2015-12-31).
+- **Target:** Binary default on resolved 36-month loans (`bad_rate`: 13.25% train, 15.12% valid, 14.71% test).
+- **Secondary source (fairness audit only):** UCI *Default of Credit Card Clients* (Taiwan, 2005), 30,000 rows (`UCI_Credit_Card.csv`).
+- **Licenses:** Lending Club dataset is under CC0: Public Domain (Kaggle terms); UCI dataset is under CC BY 4.0. Verify current terms on each source page before redistribution.
+
+## Data transformations
+
+- **Cohort cleaning & filtering** (`src/01_build_cohort.py`, `results/cohort_summary.json`): drop 33 blank rows, keep 36-month term only, drop `"Does not meet the credit policy"` statuses, keep resolved loans only.
+- **Features** (`src/features.py`, `results/feature_decisions.csv`): 21 application-time features (17 numeric, 4 categorical). Added `loan_amnt / annual_inc` (`loan_to_inc`) and credit-history months at `issue_d`. Transformed `mths_since_last_delinq` (53% null) and `mths_since_last_record` (85% null) to recency `1 / (1 + mths)` (`0.0` when missing).
+- **Time-based split:** Train 2012–2014 (306,462), Valid Jan–Jun 2015 (120,790), Test Jul–Dec 2015 (162,236). Years 2016+ are excluded due to right-censoring (unresolved share jumps from 0.16% in 2015Q4 to 6.6%–42.9% in 2016Q1–Q4).
+- **Leakage checks:** Dropped `installment` (reveals `int_rate` given loan amount and fixed term), `fico_range_high` (`fico_range_low + 4`), geographic proxies (`addr_state`, `zip_code`), `application_type` (constant), and `initial_list_status` (listing-mix shift, PSI 0.42). Held out `grade`, `sub_grade`, and `int_rate` as benchmarks only.
+
+## Data limitations
+
+- **Approval bias:** Contains only funded/accepted 36-month loans—no declined applications and no reject inference.
+- **High missingness:** `mths_since_last_record` is 85% null and `mths_since_last_delinq` is 53% null; recency encoding prevents PD inversion when absent, but unobserved events still carry noise.
+- **Coverage:** Excludes 60-month loans and 2016–2018 vintages (right-censored outcomes), and ends before later macro cycles.
+- **LGD & fairness gaps:** Lending Club recovery data is not modeled here (LGD is a flat assumption in the ECL grid). Fairness checks run on a separate 2005 Taiwan credit-card dataset and do not transfer to Lending Club.
+
+## Approach
+
+- **Baselines:** FICO alone (bureau benchmark), WoE logistic regression scorecard (`Base=600, PDO=20`, interpretable credit points), and the lender's own `int_rate` / `sub_grade` (stronger underwriting benchmark).
+- **Final served model:** `HistGradientBoostingClassifier` (`src/04_gbm.py`) with 15 leaves, learning rate 0.05, and **monotonic constraints** (`fico_range_low: -1`, risk drivers and recency terms: `+1`), followed by **Platt scaling** fitted on validation (`src/05_calib.py`).
+- **Why chosen:** Monotonic GBM outperforms the WoE scorecard by +0.0186 AUC (0.6748 vs 0.6562) while preserving domain-consistent monotonicity (eliminating missing-delinquency PD inversions) and producing well-calibrated probabilities (`ECE = 0.0043`).
+
+## System design and implementation
+
+```mermaid
+flowchart LR
+    A[Lending Club CSV] --> B[Cohort & Features<br/>01_build_cohort.py]
+    B --> C[Train Models<br/>02_scorecard.py / 04_gbm.py]
+    C --> D[Platt Calibration & Cost<br/>05_calib.py / 06_cost.py / 07_ecl_model.py]
+    D --> E[Bundle Artifact<br/>models/credit_pd.joblib]
+    E --> F[FastAPI + Streamlit<br/>app/api.py / streamlit_app.py]
 ```
 
-- `src/01_build_cohort.py` → `src/08_train_final.py`: end-to-end cohort, WoE scorecard, monotonic GBM, calibration, cost cutoff, ECL, and model bundle training (shared helpers in `src/features.py`).
-- `analysis/`: drift (`psi.py`), bootstrap benchmarks (`benchmarks.py`), fairness (`fairness.py`, `fairness_pairs.py`), monotonicity (`check_missing.py`), latency (`bench_latency.py`), and README table sync (`make_results.py`).
-- `app/`: FastAPI service (`api.py`) and Streamlit client (`streamlit_app.py`).
-- `models/credit_pd.joblib`, `results/`, `tests/test_api.py`: served artifact, tracked metrics, and offline tests.
+| Layer | Stack |
+| --- | --- |
+| Data & ML | Python, pandas, numpy, pyarrow, scikit-learn (`HistGradientBoostingClassifier`), joblib |
+| Serving & UI | FastAPI, Pydantic, uvicorn, Streamlit |
+| Verification | pytest, GitHub Actions CI (`run_all.py --check`, `analysis/fresh_clone_test.sh`) |
 
-## Headline Results (Out-of-Time Test: Jul-Dec 2015, n = 162,236)
+## Repository layout
+
+```text
+Credit-Default-Predictor/
+├── run_all.py         # Full pipeline runner & offline --check verifier
+├── src/               # Numbered pipeline (01_ -> 08_) + shared features.py
+├── analysis/          # PSI, bootstrap benchmarks, fairness, monotonicity, latency, make_results.py
+├── app/               # FastAPI service (api.py) & Streamlit UI (streamlit_app.py)
+├── models/            # Served artifact (credit_pd.joblib)
+├── results/           # Tracked JSON/CSV metrics used to generate README tables
+└── tests/             # Offline pytest suite (test_api.py)
+```
+
+## How to run
+
+```bash
+# 1. Install dependencies
+pip install -r requirements.txt pytest
+
+# 2. Fast offline verification (no raw CSV needed; matches CI)
+python run_all.py --check
+python -m pytest -q
+
+# 3. Full rebuild (requires data/accepted_2007_to_2018Q4.csv; optional data/UCI_Credit_Card.csv)
+python run_all.py
+
+# 4. Serve API & Streamlit UI (run in two terminals)
+python -m uvicorn app.api:app --host 127.0.0.1 --port 8000
+python -m streamlit run app/streamlit_app.py
+```
+
+**Expected output:** `run_all.py --check` prints `22 checks, 0 FAIL` (including `README results sync check PASS`), and `pytest -q` passes 5 offline tests (API schema, scoring, and monotonicity).
+
+## Results and findings
 
 | Model | Test AUC | Gini | KS | Notes |
 | --- | --- | --- | --- | --- |
@@ -26,42 +95,13 @@ python -m pytest -q          # API & monotonicity test suite
 | Monotonic GBM (no lender fields) | 0.6748 | 0.3497 | 0.2513 | Served model (`models/credit_pd.joblib`) |
 | Lender interest rate alone | 0.6812 | 0.3624 | 0.2667 | Richer underwriting benchmark (+0.0064 vs GBM) |
 
-- **Calibration & drift:** Platt scaling cuts test ECE from `0.0135` to `0.0043`; score PSI valid-to-test is `0.0043`.
-- **Expected-loss cutoff (`m=0.10, L=0.60`):** validation cutoff `0.140` approves `52.5%` of test loans for `0.0223` profit per dollar applied (vs approving everyone).
-- **Monotonicity:** delinquency and public-record recency encoding eliminates missing-field PD inversions (`monotonic_ok = True`).
+**What didn't work / key caveats:**
+- **Raw boosting calibration:** raw GBM under-predicted default rate (0.1336 vs 0.1471 actual, ECE 0.0135); Platt scaling fixed this on validation.
+- **`initial_list_status` feature:** dropped due to severe listing-mix shift (`PSI = 0.42` to test) and negligible predictive value (`IV = 0.0009`).
+- **Beating the lender's own pricing:** using application-time fields alone did not beat Lending Club's `int_rate` (`-0.0064` AUC, and the rate cutoff wins 11 of 12 profit-grid cells).
+- **Missing-value encoding:** naive missing handling for delinquency/public-record months caused PD inversions; switching to recency `1/(1+mths)` with `monotonic_cst = +1` fixed it (`monotonic_ok = True`).
 
-## Project Structure
-
-```text
-Credit-Default-Predictor/
-├── README.md          # Overview + all generated tables & diagnostics (analysis/make_results.py)
-├── run_all.py         # Full pipeline runner & offline --check verifier
-├── src/               # Numbered pipeline (01_ -> 08_) + shared features.py
-├── analysis/          # PSI, benchmarks, fairness, latency, monotonicity, make_results.py
-├── app/               # FastAPI service (api.py) & Streamlit UI (streamlit_app.py)
-├── tests/             # Offline pytest suite (test_api.py)
-├── results/           # Final tracked JSON/CSV metrics only
-└── models/            # Served artifact (credit_pd.joblib)
-```
-
-## Reproduce & Verify
-
-```bash
-pip install -r requirements.txt pytest
-
-# Fast offline check (CI & analysis/fresh_clone_test.sh)
-python run_all.py --check
-python -m pytest -q
-
-# Full rebuild (requires data/accepted_2007_to_2018Q4.csv; optional data/UCI_Credit_Card.csv)
-python run_all.py
-
-# Serve API & UI (two terminals)
-python -m uvicorn app.api:app --host 127.0.0.1 --port 8000
-python -m streamlit run app/streamlit_app.py
-```
-
----
+_Detailed generated tables below come directly from `results/` via `analysis/make_results.py`._
 
 <!-- RESULTS:START -->
 _Every number in Sections 1–10 below is generated directly from files in `results/` by `analysis/make_results.py` and verified offline via `python run_all.py --check`. Do not edit by hand._
@@ -260,7 +300,19 @@ Stratified 60/20/20 split on UCI Credit Card Clients (`test n = 6,000`): overall
 - **Lender Rate Benchmark & Static Assumptions**: Lender `int_rate` alone achieves higher AUC (`0.6812`) and wins 11/12 cost-grid cells under flat margin/LGD assumptions; UCI fairness metrics do not transfer to Lending Club.
 <!-- RESULTS:END -->
 
----
+## Project limitations
+
+- **Accepted loans only:** Trained on funded 36-month Lending Club loans (2012–2015) without reject inference for declined applications.
+- **Occlusion vs. TreeSHAP:** `/score` `top_drivers` use single-feature occlusion against a reference profile, not TreeSHAP or regulatory adverse-action notices.
+- **Static economics:** Expected-loss cutoffs and ECL assume constant margin `m` and flat LGD rather than loan-level recovery curves or EAD amortization.
+
+## Possible upgrades
+
+1. **Empirical LGD / EAD model:** Estimate loan-level loss given default and recovery timing from Lending Club `recoveries` / `total_rec_prncp` instead of using a flat LGD grid.
+2. **TreeSHAP adverse-action explanations:** Replace single-feature occlusion in `app/api.py` with exact TreeSHAP reason codes for regulatory explainability.
+3. **Reject inference & 60-month cohort:** Incorporate declined-loan data (if available) and model 60-month loans with survival analysis to handle right-censored vintages.
+4. **Automated drift monitoring:** Schedule periodic PSI checks against incoming application batches with alerting on feature/score drift above 0.10.
+5. **Conformal / bootstrap prediction intervals:** Return PD uncertainty intervals from `/score` alongside point estimates.
 
 ## License
 

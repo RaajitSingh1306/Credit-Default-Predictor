@@ -100,6 +100,7 @@ python -m streamlit run app/streamlit_app.py
 - **`initial_list_status` feature:** dropped due to severe listing-mix shift (`PSI = 0.42` to test) and negligible predictive value (`IV = 0.0009`).
 - **Beating the lender's own pricing:** using application-time fields alone did not beat Lending Club's `int_rate` (`-0.0064` AUC, and the rate cutoff wins 11 of 12 profit-grid cells).
 - **Missing-value encoding:** naive missing handling for delinquency/public-record months caused PD inversions; switching to recency `1/(1+mths)` with `monotonic_cst = +1` fixed it (`monotonic_ok = True`).
+- **Boosting tree cap (`600/600`):** validation AUC selected `best_iter = 600` (equal to `max_iter = 600`), so the cap acts as a fixed training budget rather than an early-stopped optimum.
 
 _Detailed generated tables below come directly from `results/` via `analysis/make_results.py`._
 

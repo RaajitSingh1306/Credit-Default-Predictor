@@ -1,6 +1,6 @@
 # Credit Default Predictor (Lending Club, 2012–2015)
 
-**Status:** Working   ·   **Demo:** none
+**Status:** Working   ·   **Demo:** none   ·   **Repo:** [GitHub](https://github.com/RaajitSingh1306/Credit-Default-Predictor)
 
 Predicts 36-month consumer loan probability of default (PD) using only application-time borrower fields. On the out-of-time test set (Jul–Dec 2015, n = 162,236), monotonic gradient boosting reaches **AUC 0.6748** (Gini 0.3497, KS 0.2513) vs **0.6034** (Gini 0.2068, KS 0.1545) for FICO alone and **0.6562** (Gini 0.3123, KS 0.2240) for the WoE scorecard; the lender's own interest rate benchmark alone reaches **0.6812** (Gini 0.3624, KS 0.2667). Platt scaling lowers test ECE to `0.0043`, score PSI (valid to test) is `0.0043`, and the validation cutoff (`0.140`) yields `0.0223` profit per dollar applied (at `m=0.10, L=0.60`).
 
